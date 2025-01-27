@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>YouTube Comment Analysis</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+
+<body>
+    <h1>YouTube Comment Analysis</h1>
+
+    <div>
+        <input type="text" id="video_id" placeholder="Enter YouTube Video ID">
+        <button onclick="processVideo()">Process Video</button>
+    </div>
+
+    <div id="youtube_player"></div>
+
+    <div class="search-section disabled">
+        <h2>Search Comments</h2>
+        <input type="text" id="search_term" placeholder="Search term">
+        <div id="search_results"></div>
+    </div>
+
+    <div class="cluster-section disabled">
+        <h2>Clusters</h2>
+        <div id="dendrogram"></div>
+        <div class="cluster-controls">
+            <input type="range" id="n_clusters" min="2" max="20" value="5">
+            <span>Number of clusters: <span id="cluster_value">5</span></span>
+            <button onclick="getClusters()">Update Clusters</button>
+        </div>
+        <div id="clusters_results"></div>
+    </div>
+
+    <script>
+        // Global state management
+        const state = {
+            currentVideoId: null,
+            embeddings: null,
+            comments: null
+        };
+
+        // Utility functions
+        const showLoading = (elementId) => {
+            const element = document.getElementById(elementId);
+            element.innerHTML = '<div class="loading">Processing...</div>';
+        };
+
+        const showError = (elementId, message) => {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="error">${message}</div>`;
+        };
+
+        const createYouTubeEmbed = (videoId) => {
+            const playerDiv = document.getElementById('youtube_player');
+            playerDiv.innerHTML = `
+            <iframe width="560" height="315" 
+                    src="https://www.youtube.com/embed/${videoId}" 
+                    frameborder="0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                    allowfullscreen>
+            </iframe>
+        `;
+        };
+
+        // Main functions
+        async function processVideo() {
+            const videoId = document.getElementById('video_id').value.trim();
+            if (!videoId) {
+                showError('youtube_player', 'Please enter a valid video ID');
+                return;
+            }
+
+            try {
+                showLoading('youtube_player');
+                state.currentVideoId = videoId;
+                createYouTubeEmbed(videoId);
+
+                const response = await fetch('/process_video', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `video_id=${encodeURIComponent(videoId)}`
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Failed to process video');
+
+                // Clear previous results
+                document.getElementById('search_results').innerHTML = '';
+                document.getElementById('clusters_results').innerHTML = '';
+                document.getElementById('dendrogram').innerHTML = '';
+
+                // Enable search and clustering sections
+                document.querySelector('.search-section').classList.remove('disabled');
+                document.querySelector('.cluster-section').classList.remove('disabled');
+
+            } catch (error) {
+                showError('youtube_player', `Error: ${error.message}`);
+            }
+        }
+
+        const debounce = (func, wait) => {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        };
+
+        const searchComments = debounce(async function () {
+            if (!state.currentVideoId) {
+                showError('search_results', 'Please process a video first');
+                return;
+            }
+
+            const searchTerm = document.getElementById('search_term').value.trim();
+            if (!searchTerm) return;
+
+            try {
+                showLoading('search_results');
+                const response = await fetch('/search_comments', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&search_term=${encodeURIComponent(searchTerm)}`
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Search failed');
+
+                const resultsDiv = document.getElementById('search_results');
+                resultsDiv.innerHTML = data.results.map(([comment, score]) => `
+                <div class="search-result">
+                    <div class="comment">${comment}</div>
+                    <div class="score">Similarity: ${score.toFixed(4)}</div>
+                </div>
+            `).join('');
+
+            } catch (error) {
+                showError('search_results', `Error: ${error.message}`);
+            }
+        }, 500); // Debounce search for 500ms
+
+        async function getClusters() {
+            if (!state.currentVideoId) {
+                showError('clusters_results', 'Please process a video first');
+                return;
+            }
+
+            const nClusters = document.getElementById('n_clusters').value;
+
+            try {
+                showLoading('clusters_results');
+                const response = await fetch('/get_clusters', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&n_clusters=${encodeURIComponent(nClusters)}`
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Clustering failed');
+
+                // Update dendrogram
+                const dendrogramData = JSON.parse(data.dendrogram);
+                Plotly.newPlot('dendrogram', dendrogramData.data, dendrogramData.layout);
+
+                // Update clusters
+                const clustersDiv = document.getElementById('clusters_results');
+                clustersDiv.innerHTML = data.clusters.map(([cluster, comments]) => `
+                <div class="cluster">
+                    <h3>Cluster ${cluster} (${comments.length} comments)</h3>
+                    <div class="cluster-comments">
+                        ${comments.map(comment => `<div class="comment">${comment}</div>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            } catch (error) {
+                showError('clusters_results', `Error: ${error.message}`);
+            }
+        }
+
+        // Event listeners
+        document.getElementById('video_id').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') processVideo();
+        });
+
+        document.getElementById('search_term').addEventListener('input', searchComments);
+
+        document.getElementById('n_clusters').addEventListener('input', function (e) {
+            document.getElementById('cluster_value').textContent = e.target.value;
+        });
+
+        // Add some basic styling
+        document.head.insertAdjacentHTML('beforeend', `
+    <style>
+        .loading {
+            padding: 1em;
+            text-align: center;
+            color: #666;
+        }
+
+        .error {
+            padding: 1em;
+            color: red;
+            background: #fee;
+            border: 1px solid red;
+            border-radius: 4px;
+        }
+
+        .search-result {
+            margin: 1em 0;
+            padding: 1em;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .score {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .cluster {
+            margin: 1em 0;
+            padding: 1em;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .cluster-comments {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .disabled {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        #youtube_player {
+            margin: 2em 0;
+        }
+
+        .comment {
+            padding: 0.5em;
+            border-bottom: 1px solid #eee;
+        }
+    </style>
+    `);
+    </script>
+</body>
+
+</html>
