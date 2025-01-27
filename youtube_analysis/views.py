@@ -19,22 +19,6 @@ api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
 def index():
     return render_template('index.html')
 
-def debug_response(threads):
-    print("\nDEBUG: API Response Structure")
-    total_comments = 0
-    for t in threads:
-        print(f"\nThread count: {len(t.items)}")
-        for item in t.items:
-            total_comments += 1
-            print(f"Comment ID: {item.snippet.topLevelComment.id}")
-            # Check if replies exist and have a comments attribute
-            if hasattr(item, 'replies') and hasattr(item.replies, 'comments'):
-                reply_count = len(item.replies.comments)
-                total_comments += reply_count
-                print(f"  Has {reply_count} replies")
-            
-    print(f"\nTotal comments (including replies): {total_comments}")
-
 @bp.route('/process_video', methods=['POST'])
 def process_video():
     video_id = request.form.get('video_id')
@@ -45,9 +29,6 @@ def process_video():
         if not video:
             video_details = api.get_video_by_id(video_id=video_id)
             threads = get_all_comment_threads(api, video_id, per_page=100)
-            
-            # Add debug output here
-            debug_response(threads)
             
             video = Video(
                 video_id=video_id,

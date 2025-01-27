@@ -25,9 +25,10 @@ class EmbeddingService:
         # Convert text to string if it isn't already
         text = str(text)
         
-        # Remove HTML tags
-        soup = BeautifulSoup(text, features="html.parser")  # Removed from_encoding
-        text = soup.get_text(separator=' ')
+        # Only use BeautifulSoup if there might be HTML tags
+        if '<' in text and '>' in text:
+            soup = BeautifulSoup(text, features="html.parser")
+            text = soup.get_text(separator=' ')
         
         # Convert HTML entities
         text = text.replace('&amp;', '&')
