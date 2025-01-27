@@ -15,6 +15,17 @@
         <button onclick="processVideo()">Process Video</button>
     </div>
 
+    <div class="progress-container" id="progress_container">
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress_fill">
+                <span class="progress-text">0%</span>
+            </div>
+        </div>
+        <div class="processing-status" id="processing_status">
+            Processing comments...
+        </div>
+    </div>
+
     <div id="youtube_player"></div>
 
     <div class="search-section disabled">
@@ -69,9 +80,30 @@
             }
 
             try {
-                showLoading('youtube_player');
+                // Show progress bar
+                const progressContainer = document.getElementById('progress_container');
+                const progressFill = document.getElementById('progress_fill');
+                const processingStatus = document.getElementById('processing_status');
+                progressContainer.style.display = 'block';
+
                 state.currentVideoId = videoId;
                 createYouTubeEmbed(videoId);
+
+                // Start the EventSource for progress updates
+                const eventSource = new EventSource(`/process_progress/${videoId}`);
+
+                eventSource.onmessage = function (event) {
+                    const data = JSON.parse(event.data);
+                    if (data.progress) {
+                        progressFill.style.width = `${data.progress}%`;
+                        progressFill.querySelector('.progress-text').textContent = `${data.progress}%`;
+                        processingStatus.textContent = `Processing comments... ${data.processed}/${data.total}`;
+                    }
+                };
+
+                eventSource.onerror = function () {
+                    eventSource.close();
+                };
 
                 const response = await fetch('/process_video', {
                     method: 'POST',
@@ -84,6 +116,14 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Failed to process video');
 
+                // Close the EventSource
+                eventSource.close();
+
+                // Update progress to complete
+                progressFill.style.width = '100%';
+                progressFill.querySelector('.progress-text').textContent = '100%';
+                processingStatus.textContent = `Processed ${data.processed_comments} comments`;
+
                 // Clear previous results
                 document.getElementById('search_results').innerHTML = '';
                 document.getElementById('clusters_results').innerHTML = '';
@@ -93,10 +133,11 @@
                 document.querySelector('.cluster-section').classList.remove('disabled');
 
                 // Automatically trigger clustering
-                await getClusters();  // Add this line
+                await getClusters();
 
             } catch (error) {
                 showError('youtube_player', `Error: ${error.message}`);
+                document.getElementById('progress_container').style.display = 'none';
             }
         }
 

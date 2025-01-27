@@ -17,6 +17,7 @@ class EmbeddingService:
         self.client = OpenAI(api_key=api_key)
         self.model = "text-embedding-3-small"
         self.dimensions = 1536
+        self.batch_size = 50  # Set batch size
 
     def clean_text(self, text):
         if not text:
@@ -79,4 +80,37 @@ class EmbeddingService:
                 print(f"Error in batch {i//batch_size + 1}: {str(e)}")
                 return None
         
+        return all_embeddings
+    
+    def create_embeddings_batch(self, texts):
+        """Process multiple texts in a single API call"""
+        cleaned_texts = [self.clean_text(text) for text in texts if text]
+        try:
+            response = self.client.embeddings.create(
+                model=self.model,
+                input=cleaned_texts,
+                dimensions=self.dimensions
+            )
+            return [data.embedding for data in response.data]
+        except Exception as e:
+            print(f"Error in batch embedding creation: {e}")
+            return None
+        
+    def process_in_batches(self, texts, callback=None):
+        """Process texts in batches with optional progress callback"""
+        all_embeddings = []
+        
+        for i in range(0, len(texts), self.batch_size):
+            batch = texts[i:i + self.batch_size]
+            batch_embeddings = self.create_embeddings_batch(batch)
+            
+            if batch_embeddings:
+                all_embeddings.extend(batch_embeddings)
+                if callback:
+                    progress = min(100, round((i + len(batch)) / len(texts) * 100))
+                    callback(progress)
+            else:
+                # Handle batch failure
+                print(f"Failed to process batch starting at index {i}")
+                
         return all_embeddings

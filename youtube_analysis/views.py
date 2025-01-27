@@ -9,7 +9,11 @@ from scipy.cluster.hierarchy import linkage, cut_tree, dendrogram
 from collections import defaultdict
 import os
 from datetime import time
+from flask import current_app
+import time
 from pyyoutube import Api
+from flask import Response
+import json
 
 bp = Blueprint('main', __name__, template_folder='templates')
 embedding_service = EmbeddingService()
@@ -24,11 +28,10 @@ def process_video():
     video_id = request.form.get('video_id')
     
     try:
-        # Check if video exists in database
         video = Video.query.get(video_id)
         if not video:
             video_details = api.get_video_by_id(video_id=video_id)
-            threads = get_all_comment_threads(api, video_id, per_page=100)
+            threads = get_all_comment_threads(api, video_id)
             
             video = Video(
                 video_id=video_id,
@@ -40,10 +43,8 @@ def process_video():
             processed_comments = 0
             failed_embeddings = 0
             
-            # Add some debugging
-            total_comments = sum(len(t.items) for t in threads)
-            print(f"Found {total_comments} top-level comments")
-
+            # Collect all comments first
+            comments_to_process = []
             for t in threads:
                 for item in t.items:
                     comment_data = {
@@ -51,51 +52,41 @@ def process_video():
                         'author': item.snippet.topLevelComment.snippet.authorDisplayName,
                         'text': item.snippet.topLevelComment.snippet.textDisplay
                     }
-                    
-                    # Skip if comment exists
-                    if Comment.query.get(comment_data['id']):
-                        continue
-                    
-                    # Create embedding
-                    embedding = embedding_service.create_embedding(comment_data['text'])
-                    if embedding is None:
+                    if not Comment.query.get(comment_data['id']):
+                        comments_to_process.append(comment_data)
+
+            # Process comments in batches
+            if comments_to_process:
+                texts = [c['text'] for c in comments_to_process]
+                embeddings = embedding_service.process_in_batches(texts)
+                
+                for comment_data, embedding in zip(comments_to_process, embeddings):
+                    if embedding is not None:
+                        comment = Comment(
+                            comment_id=comment_data['id'],
+                            video_id=video_id,
+                            author=comment_data['author'],
+                            text=comment_data['text'],
+                            embedding=embedding
+                        )
+                        db.session.add(comment)
+                        processed_comments += 1
+                    else:
                         failed_embeddings += 1
-                        continue
-
-                    comment = Comment(
-                        comment_id=comment_data['id'],
-                        video_id=video_id,
-                        author=comment_data['author'],
-                        text=comment_data['text'],
-                        embedding=embedding
-                    )
                     
-                    db.session.add(comment)
-                    processed_comments += 1
-                    
-                    # Commit every 10 comments
-                    if processed_comments % 10 == 0:
-                        try:
-                            db.session.commit()
-                            print(f"Processed {processed_comments} comments")
-                        except Exception as e:
-                            print(f"Error committing batch: {e}")
-                            db.session.rollback()
+                    # Commit every 50 comments
+                    if processed_comments % 50 == 0:
+                        db.session.commit()
 
-            # Final commit for remaining comments
-            try:
-                db.session.commit()
-                print(f"Processed final batch: {processed_comments % 10} comments")
-            except Exception as e:
-                print(f"Error in final commit: {e}")
-                db.session.rollback()
+            # Final commit
+            db.session.commit()
 
             return jsonify({
                 'status': 'success',
                 'video_id': video_id,
                 'processed_comments': processed_comments,
                 'failed_embeddings': failed_embeddings,
-                'total_comments': total_comments
+                'total_comments': len(comments_to_process)
             })
 
         return jsonify({
@@ -176,3 +167,36 @@ def get_clusters():
     except Exception as e:
         print(f"Clustering error: {e}")
         return jsonify({'error': str(e)}), 500
+    
+@bp.route('/process_progress/<video_id>')
+def process_progress(video_id):
+    def generate():
+        from flask import current_app
+        
+        with current_app.app_context():
+            processed = 0
+            total = 0
+            
+            while processed < total or total == 0:
+                # Get current progress from database
+                comments = Comment.query.filter_by(video_id=video_id).count()
+                if total == 0:  # Only get total once
+                    total = Comment.query.filter_by(video_id=video_id).count()
+                    if total == 0:  # If no comments yet, check the processing queue
+                        time.sleep(1)
+                        continue
+                
+                progress = min(100, int((comments / total) * 100))
+                data = {
+                    'progress': progress,
+                    'processed': comments,
+                    'total': total
+                }
+                yield f"data: {json.dumps(data)}\n\n"
+                
+                if comments >= total:
+                    break
+                    
+                time.sleep(1)  # Check progress every second
+    
+    return Response(generate(), mimetype='text/event-stream')
