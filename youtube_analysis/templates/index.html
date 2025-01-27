@@ -72,10 +72,14 @@
         };
 
         // Main functions
+        function isValidYouTubeID(id) {
+            return id && /^[a-zA-Z0-9_-]{11}$/.test(id);
+        }
+
         async function processVideo() {
             const videoId = document.getElementById('video_id').value.trim();
-            if (!videoId) {
-                showError('youtube_player', 'Please enter a valid video ID');
+            if (!videoId || !isValidYouTubeID(videoId)) {
+                showError('youtube_player', 'Please enter a valid YouTube Video ID');
                 return;
             }
 
@@ -158,7 +162,10 @@
             }
 
             const searchTerm = document.getElementById('search_term').value.trim();
-            if (!searchTerm) return;
+            if (!searchTerm) {
+                document.getElementById('search_results').innerHTML = ''; // Clear results if empty search
+                return;
+            }
 
             try {
                 showLoading('search_results');
@@ -218,14 +225,17 @@
                     <div class="cluster">
                         <div class="cluster-header">
                             <div class="cluster-title">
-                                <h3>${cluster.summary}</h3>
+                                <h3>${cluster.summary || 'Miscellaneous Comments'}</h3>
                                 <span class="cluster-size">${cluster.size} comments</span>
                             </div>
                         </div>
                         <div class="cluster-comments">
-                            ${cluster.comments.map(comment => `
-                                <div class="comment">${comment}</div>
-                            `).join('')}
+                            ${cluster.comments.length ? 
+                                cluster.comments.map(comment => `
+                                    <div class="comment">${comment || 'Empty comment'}</div>
+                                `).join('') : 
+                                '<div class="no-comments">No comments in this cluster</div>'
+                            }
                         </div>
                     </div>
                 `).join('');
@@ -241,10 +251,6 @@
         });
 
         document.getElementById('search_term').addEventListener('input', searchComments);
-
-        document.getElementById('n_clusters').addEventListener('input', function (e) {
-            document.getElementById('cluster_value').textContent = e.target.value;
-        });
     </script>
 </body>
 
