@@ -1,17 +1,22 @@
-import os
-import requests
+from openai import OpenAI
+import numpy as np
 from bs4 import BeautifulSoup
 import re
 from functools import lru_cache
-from time import sleep  # Fix the time import
+import os
 
 class EmbeddingService:
     def __init__(self):
-        self.api_url = "https://api-inference.huggingface.co/pipeline/feature-extraction/sentence-transformers/all-mpnet-base-v2"
-        self.headers = {
-            "Authorization": f"Bearer {os.getenv('HF_API_KEY')}",
-            "Content-Type": "application/json"
-        }
+        api_key = os.getenv('OPENAI_API_KEY')
+        if not api_key:
+            raise ValueError("OPENAI_API_KEY not found in environment variables")
+        
+        # Print first and last 4 chars of API key for debugging
+        print(f"Using API key: {api_key[:4]}...{api_key[-4:]}")
+        
+        self.client = OpenAI(api_key=api_key)
+        self.model = "text-embedding-3-small"
+        self.dimensions = 1536
 
     def clean_text(self, text):
         if not text:
@@ -21,8 +26,8 @@ class EmbeddingService:
         text = str(text)
         
         # Remove HTML tags
-        soup = BeautifulSoup(markup=text, features="html.parser", from_encoding='utf-8')
-        text = soup.get_text(separator=' ')  # Use space as separator between elements
+        soup = BeautifulSoup(text, features="html.parser")  # Removed from_encoding
+        text = soup.get_text(separator=' ')
         
         # Convert HTML entities
         text = text.replace('&amp;', '&')
@@ -39,37 +44,38 @@ class EmbeddingService:
 
     @lru_cache(maxsize=1000)
     def create_embedding(self, text):
-        # Clean the text first
         cleaned_text = self.clean_text(text)
-        
-        try:
-            response = requests.post(
-                self.api_url,
-                headers=self.headers,
-                json={"inputs": cleaned_text}
-            )
-            
-            if response.status_code == 503:
-                print("Model is loading, waiting to retry...")
-                sleep(5)  # Use sleep instead of time.sleep
-                return None
-            
-            if response.status_code != 200:
-                print(f"API Error: {response.text}")
-                return None
-                
-            embedding_response = response.json()
-            
-            # If we get a list directly, that's our embedding vector
-            if isinstance(embedding_response, list):
-                return embedding_response
-            
-            print(f"Unexpected API response format: {embedding_response}")
+        if not cleaned_text:
             return None
             
+        try:
+            response = self.client.embeddings.create(
+                model=self.model,
+                input=[cleaned_text],
+                dimensions=self.dimensions
+            )
+            return response.data[0].embedding
         except Exception as e:
-            print(f"Error creating embedding: {e}")
+            print(f"Error creating embedding: {str(e)}")
             return None
 
-    def create_embeddings(self, texts):
-        return [self.create_embedding(text) for text in texts if text]
+    def create_embeddings(self, texts, batch_size=100):
+        """Batch process multiple texts for efficiency"""
+        cleaned_texts = [self.clean_text(text) for text in texts if text]
+        all_embeddings = []
+        
+        for i in range(0, len(cleaned_texts), batch_size):
+            batch = cleaned_texts[i:i + batch_size]
+            try:
+                response = self.client.embeddings.create(
+                    model=self.model,
+                    input=batch,
+                    dimensions=self.dimensions
+                )
+                all_embeddings.extend([data.embedding for data in response.data])
+                print(f"Processed batch {i//batch_size + 1} of {(len(cleaned_texts) + batch_size - 1)//batch_size}")
+            except Exception as e:
+                print(f"Error in batch {i//batch_size + 1}: {str(e)}")
+                return None
+        
+        return all_embeddings

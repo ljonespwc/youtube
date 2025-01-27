@@ -133,22 +133,23 @@ def search_comments():
     video_id = request.form.get('video_id')
     search_term = request.form.get('search_term')
     
-    # Get comments and embeddings
-    comments = Comment.query.filter_by(video_id=video_id).all()
-    all_comments = [c.text for c in comments]
-    embeddings = [c.embedding for c in comments]
-    
-    # Create search embedding
     search_embedding = embedding_service.create_embedding(search_term)
+    if not search_embedding:
+        return jsonify({'error': 'Could not create search embedding'}), 400
     
-    # Find similar comments
-    results = [
-        (comment, cosine_similarity(embedding, search_embedding))
-        for comment, embedding in zip(all_comments, embeddings)
-    ]
-    top_results = sorted(results, key=lambda x: x[1]*-1)[:5]
+    # Using pgvector's native similarity search
+    results = db.session.execute("""
+        SELECT text, 1 - (embedding <=> :search_embedding) as similarity
+        FROM comments
+        WHERE video_id = :video_id
+        ORDER BY embedding <=> :search_embedding
+        LIMIT 5
+    """, {
+        'search_embedding': search_embedding,
+        'video_id': video_id
+    }).fetchall()
     
-    return jsonify({'results': top_results})
+    return jsonify({'results': [(r.text, float(r.similarity)) for r in results]})
 
 @bp.route('/get_clusters', methods=['POST'])
 def get_clusters():
