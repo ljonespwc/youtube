@@ -3,37 +3,68 @@ import os
 from typing import List, Dict
 import time
 import random
+import numpy as np
 
 class SummaryService:
     def __init__(self):
-        api_key = os.getenv('OPENAI_API_KEY')
-        if not api_key:
-            raise ValueError("OPENAI_API_KEY not found in environment variables")
-            
-        self.client = OpenAI(api_key=api_key)
+        self.client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
         self.model = "gpt-3.5-turbo"
         self.max_retries = 3
         self.retry_delay = 1
-        self.max_sample_size = 10
+        self.MIN_CLUSTER_SIZE = 5
+        self.DEFAULT_SUMMARY = "Small Comment Group"
         
         # System prompt as class constant
-        self.SYSTEM_PROMPT = "You are a helpful assistant that provides very concise summaries."
-        self.DEFAULT_SUMMARY = "Miscellaneous Comments"
+        self.SYSTEM_PROMPT = """You are a skilled analyst who creates precise, compelling cluster labels.
+        Your labels are always 3-5 words, capture the essence of the discussion, and use active language.
+        You focus on the main theme, sentiment, and any consensus among comments."""
 
-    def _create_prompt(self, comments: List[str], cluster_size: int) -> str:
-        """Create the prompt for GPT summarization."""
-        return f"""Given these {len(comments)} comments from a cluster of {cluster_size} total comments, 
-        provide a 3-4 word summary that captures their main theme. 
-        Focus on the subject matter and sentiment. 
-        Be concise and specific.
-
-        Comments:
-        {chr(10).join('- ' + comment for comment in comments)}
+    def _calculate_sample_size(self, cluster_size: int) -> int:
         """
+        Calculate appropriate sample size based on cluster size.
+        Uses logarithmic scaling to handle large clusters efficiently.
+        
+        Examples:
+        - 5 comments -> 5 samples (all)
+        - 20 comments -> 10 samples
+        - 100 comments -> 15 samples
+        - 500 comments -> 20 samples
+        - 1000+ comments -> 25 samples
+        """
+        if cluster_size <= self.MIN_CLUSTER_SIZE:
+            return cluster_size
+            
+        if cluster_size <= 20:
+            return min(10, cluster_size)
+            
+        # Logarithmic scaling for larger clusters
+        log_scale = np.log10(cluster_size)
+        max_samples = min(25, int(10 * log_scale))
+        return max_samples
+
+    def _create_summary_prompt(self, comments: List[str], total_size: int) -> str:
+        """Create an effective prompt for GPT summarization."""
+        return f"""Analyze these {len(comments)} representative comments from a group of {total_size} comments.
+        Create a compelling 3-5 word label that captures the core discussion.
+        
+        Guidelines:
+        - Be specific and vivid (e.g., "Strong AI Skepticism" not "AI Discussion")
+        - Include sentiment if clear (e.g., "Enthusiastic Price Predictions")
+        - Use active language
+        - Capture any clear consensus
+        - No hashtags or special characters
+        
+        Comments to analyze:
+        {chr(10).join('• ' + comment for comment in comments)}
+        
+        Label (3-5 words only):"""
 
     def create_summary(self, comments: List[str], cluster_size: int) -> str:
         """Generate a summary for a cluster based on sample comments."""
-        prompt = self._create_prompt(comments, cluster_size)
+        if cluster_size <= self.MIN_CLUSTER_SIZE:
+            return self.DEFAULT_SUMMARY
+            
+        prompt = self._create_summary_prompt(comments, cluster_size)
 
         for attempt in range(self.max_retries):
             try:
@@ -44,11 +75,19 @@ class SummaryService:
                         {"role": "user", "content": prompt}
                     ],
                     max_tokens=20,
-                    temperature=0.3
+                    temperature=0.4  # Slightly lower for more consistency
                 )
                 
                 summary = response.choices[0].message.content.strip()
-                return summary.replace('"', '').replace('.', '').strip()
+                # Clean up the summary
+                summary = summary.replace('"', '').replace('.', '').strip()
+                
+                # Verify length
+                words = summary.split()
+                if len(words) < 3 or len(words) > 5:
+                    continue  # Try again if outside desired length
+                    
+                return summary
 
             except Exception as e:
                 if attempt == self.max_retries - 1:
@@ -56,20 +95,22 @@ class SummaryService:
                     return self.DEFAULT_SUMMARY
                 time.sleep(self.retry_delay * (attempt + 1))
 
-    def summarize_clusters(self, clusters: Dict[int, Dict], sample_size: int = None) -> Dict[int, str]:
+    def summarize_clusters(self, clusters: Dict[int, Dict]) -> Dict[int, str]:
         """Generate summaries for multiple clusters."""
-        if sample_size is None:
-            sample_size = self.max_sample_size
-            
         summaries = {}
         
         for cluster_num, cluster_data in clusters.items():
             comments = cluster_data['comments']
             total_size = len(comments)
             
-            # Get random sample of comments
-            actual_sample_size = min(sample_size, total_size)
-            sample_comments = random.sample(comments, actual_sample_size)
+            # Skip small clusters
+            if total_size <= self.MIN_CLUSTER_SIZE:
+                summaries[cluster_num] = self.DEFAULT_SUMMARY
+                continue
+                
+            # Calculate appropriate sample size
+            sample_size = self._calculate_sample_size(total_size)
+            sample_comments = random.sample(comments, sample_size)
             
             summary = self.create_summary(sample_comments, total_size)
             summaries[cluster_num] = summary

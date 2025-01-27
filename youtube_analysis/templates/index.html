@@ -156,14 +156,18 @@
         };
 
         const searchComments = debounce(async function () {
+            const resultsDiv = document.getElementById('search_results');
+
             if (!state.currentVideoId) {
                 showError('search_results', 'Please process a video first');
                 return;
             }
 
             const searchTerm = document.getElementById('search_term').value.trim();
+
+            // Explicit clearing of results
             if (!searchTerm) {
-                document.getElementById('search_results').innerHTML = ''; // Clear results if empty search
+                resultsDiv.innerHTML = '';
                 return;
             }
 
@@ -180,7 +184,6 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Search failed');
 
-                const resultsDiv = document.getElementById('search_results');
                 resultsDiv.innerHTML = data.results.map(([comment, score]) => `
                 <div class="search-result">
                     <div class="comment">${comment}</div>
@@ -191,7 +194,20 @@
             } catch (error) {
                 showError('search_results', `Error: ${error.message}`);
             }
-        }, 500); // Debounce search for 500ms
+        }, 500);
+
+        // Add an immediate clear function
+        function clearSearchResults() {
+            document.getElementById('search_results').innerHTML = '';
+        }
+
+        // Add both event listeners
+        document.getElementById('search_term').addEventListener('input', searchComments);
+        document.getElementById('search_term').addEventListener('input', function (e) {
+            if (!e.target.value.trim()) {
+                clearSearchResults();
+            }
+        });
 
         async function getClusters() {
             if (!state.currentVideoId) {
