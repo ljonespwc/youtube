@@ -1,11 +1,11 @@
 from flask import Blueprint, render_template, request, jsonify
 from .models import db, Video, Comment
 from .utils.youtube_service import get_all_comment_threads
+from .utils.summary_service import SummaryService
 from .utils.embedding_service import EmbeddingService
 from .utils.clustering import compute_clusters, cosine_similarity, calculate_optimal_clusters
 import plotly.figure_factory as ff
 import numpy as np
-from scipy.cluster.hierarchy import linkage, cut_tree, dendrogram
 from collections import defaultdict
 import os
 from datetime import time
@@ -17,6 +17,7 @@ import json
 
 bp = Blueprint('main', __name__, template_folder='templates')
 embedding_service = EmbeddingService()
+summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
 
 @bp.route('/')
@@ -141,27 +142,37 @@ def get_clusters():
         # Convert embeddings to numpy array
         embeddings_array = np.array(embeddings)
         
-        # Create dendrogram
-        fig = ff.create_dendrogram(embeddings_array)
-        fig.update_layout(margin=dict(l=0, r=20, t=20, b=20))
-        
         # Compute clusters
         groups, labels = compute_clusters(embeddings_array, all_comments, n_clusters)
+        
+        # Generate summaries for each cluster
+        cluster_data = {}
+        for cluster_num, comments in groups.items():
+            cluster_data[cluster_num] = {
+                'comments': comments,
+                'size': len(comments)
+            }
+        
+        summaries = summary_service.summarize_clusters(cluster_data)
         
         # Convert to format suitable for JSON
         clusters_list = [
             {
                 'cluster': int(cluster),
                 'size': len(comments),
-                'comments': comments
+                'comments': comments,
+                'summary': summaries.get(cluster, "Miscellaneous Comments")  # Add summary
             }
             for cluster, comments in groups.items()
         ]
         
+        # Sort clusters by size in descending order
+        clusters_list.sort(key=lambda x: x['size'], reverse=True)
+        
         return jsonify({
             'clusters': clusters_list,
             'cluster_count': n_clusters,
-            'total_comments': len(comments)  # Add this line
+            'total_comments': len(comments)
         })
         
     except Exception as e:

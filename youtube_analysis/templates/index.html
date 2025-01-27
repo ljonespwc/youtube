@@ -212,15 +212,15 @@
                 </div>
             `;
 
-                // Update clusters with improved visualization and sorting
+                // Update clusters with improved visualization
                 const clustersDiv = document.getElementById('clusters_results');
-                const sortedClusters = data.clusters.sort((a, b) => b.size - a.size); // Sort by size descending
-
-                clustersDiv.innerHTML = sortedClusters.map(cluster => `
+                clustersDiv.innerHTML = data.clusters.map(cluster => `
                     <div class="cluster">
                         <div class="cluster-header">
-                            <h3>Group ${cluster.cluster + 1}</h3>
-                            <span class="cluster-size">${cluster.size} comments</span>
+                            <div class="cluster-title">
+                                <h3>${cluster.summary}</h3>
+                                <span class="cluster-size">${cluster.size} comments</span>
+                            </div>
                         </div>
                         <div class="cluster-comments">
                             ${cluster.comments.map(comment => `

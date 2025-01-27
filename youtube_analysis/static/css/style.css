@@ -99,44 +99,62 @@ button:hover {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
+.cluster-header {
+    background: #f8f9fa;
+    padding: 15px 20px;
+    border-bottom: 1px solid #eee;
+}
+
+.cluster-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cluster-title h3 {
+    margin: 0;
+    color: #2c3e50;
+    font-size: 1.2em;
+    font-weight: 600;
+}
+
+.cluster-size {
+    background: #e9ecef;
+    padding: 4px 10px;
+    border-radius: 12px;
+    color: #666;
+    font-size: 0.9em;
+    font-weight: 500;
+}
+
 .cluster {
     background: white;
     margin: 20px 0;
     border-radius: 8px;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
     overflow: hidden;
+    border: 1px solid #eee;
+    transition: transform 0.2s ease;
 }
 
-.cluster-header {
-    background: #f8f9fa;
-    padding: 15px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid #eee;
-}
-
-.cluster-header h3 {
-    margin: 0;
-    color: #2c3e50;
-}
-
-.cluster-size {
-    color: #7f8c8d;
-    font-size: 0.9em;
+.cluster:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
 .cluster-comments {
     max-height: 300px;
     overflow-y: auto;
     padding: 15px;
+    background: #fff;
 }
 
 .comment {
-    padding: 12px;
+    padding: 12px 15px;
     border-bottom: 1px solid #eee;
     margin: 5px 0;
     line-height: 1.5;
+    font-size: 0.95em;
 }
 
 .comment:last-child {
