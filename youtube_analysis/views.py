@@ -2,7 +2,7 @@ from flask import Blueprint, render_template, request, jsonify
 from .models import db, Video, Comment
 from .utils.youtube_service import get_all_comment_threads
 from .utils.embedding_service import EmbeddingService
-from .utils.clustering import compute_clusters, cosine_similarity
+from .utils.clustering import compute_clusters, cosine_similarity, calculate_optimal_clusters
 import plotly.figure_factory as ff
 import numpy as np
 from scipy.cluster.hierarchy import linkage, cut_tree, dendrogram
@@ -134,7 +134,6 @@ def search_comments():
 @bp.route('/get_clusters', methods=['POST'])
 def get_clusters():
     video_id = request.form.get('video_id')
-    n_clusters = int(request.form.get('n_clusters', 5))
     
     try:
         # Get comments and embeddings
@@ -145,6 +144,9 @@ def get_clusters():
         if not embeddings:
             return jsonify({'error': 'No embeddings found'}), 400
 
+        # Calculate optimal number of clusters
+        n_clusters = calculate_optimal_clusters(len(comments))
+        
         # Convert embeddings to numpy array
         embeddings_array = np.array(embeddings)
         
@@ -153,13 +155,7 @@ def get_clusters():
         fig.update_layout(margin=dict(l=0, r=20, t=20, b=20))
         
         # Compute clusters
-        complete_clustering = linkage(embeddings_array, method="complete", metric="cosine")
-        cluster_labels = cut_tree(complete_clustering, n_clusters=n_clusters).reshape(-1,)
-        
-        # Create groups
-        groups = defaultdict(list)
-        for comment, label in zip(all_comments, cluster_labels):
-            groups[int(label)].append(comment)
+        groups, labels = compute_clusters(embeddings_array, all_comments, n_clusters)
         
         # Convert to format suitable for JSON
         clusters_list = [
@@ -172,8 +168,9 @@ def get_clusters():
         ]
         
         return jsonify({
-            'dendrogram': fig.to_json(),
-            'clusters': clusters_list
+            'clusters': clusters_list,
+            'cluster_count': n_clusters,
+            'total_comments': len(comments)  # Add this line
         })
         
     except Exception as e:
