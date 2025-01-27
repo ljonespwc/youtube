@@ -170,33 +170,38 @@ def get_clusters():
     
 @bp.route('/process_progress/<video_id>')
 def process_progress(video_id):
-    def generate():
-        from flask import current_app
+    try:
+        comments = Comment.query.filter_by(video_id=video_id).count()
+        video = Video.query.get(video_id)
         
-        with current_app.app_context():
-            processed = 0
-            total = 0
+        if not video:
+            return jsonify({
+                'progress': 0,
+                'processed': 0,
+                'total': 0
+            })
+        
+        # Get or estimate total comments
+        total = Comment.query.filter_by(video_id=video_id).count()
+        if total == 0:
+            return jsonify({
+                'progress': 0,
+                'processed': 0,
+                'total': 0
+            })
             
-            while processed < total or total == 0:
-                # Get current progress from database
-                comments = Comment.query.filter_by(video_id=video_id).count()
-                if total == 0:  # Only get total once
-                    total = Comment.query.filter_by(video_id=video_id).count()
-                    if total == 0:  # If no comments yet, check the processing queue
-                        time.sleep(1)
-                        continue
-                
-                progress = min(100, int((comments / total) * 100))
-                data = {
-                    'progress': progress,
-                    'processed': comments,
-                    'total': total
-                }
-                yield f"data: {json.dumps(data)}\n\n"
-                
-                if comments >= total:
-                    break
-                    
-                time.sleep(1)  # Check progress every second
-    
-    return Response(generate(), mimetype='text/event-stream')
+        progress = min(100, int((comments / total) * 100))
+        
+        return jsonify({
+            'progress': progress,
+            'processed': comments,
+            'total': total
+        })
+        
+    except Exception as e:
+        print(f"Progress check error: {e}")
+        return jsonify({
+            'progress': 0,
+            'processed': 0,
+            'total': 0
+        })

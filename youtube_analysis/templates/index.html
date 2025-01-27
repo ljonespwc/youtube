@@ -89,23 +89,20 @@
                 state.currentVideoId = videoId;
                 createYouTubeEmbed(videoId);
 
-                // Start the EventSource for progress updates
-                const eventSource = new EventSource(`/process_progress/${videoId}`);
+                // Start progress polling
+                const pollProgress = async () => {
+                    const response = await fetch(`/process_progress/${videoId}`);
+                    const data = await response.json();
 
-                eventSource.onmessage = function (event) {
-                    const data = JSON.parse(event.data);
-                    if (data.progress) {
-                        progressFill.style.width = `${data.progress}%`;
-                        progressFill.querySelector('.progress-text').textContent = `${data.progress}%`;
-                        processingStatus.textContent = `Processing comments... ${data.processed}/${data.total}`;
-                    }
+                    progressFill.style.width = `${data.progress}%`;
+                    progressFill.querySelector('.progress-text').textContent = `${data.progress}%`;
+                    processingStatus.textContent = `Processing comments... ${data.processed}/${data.total}`;
+
+                    return data.progress === 100;
                 };
 
-                eventSource.onerror = function () {
-                    eventSource.close();
-                };
-
-                const response = await fetch('/process_video', {
+                // Start the main processing
+                const processResponse = await fetch('/process_video', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
@@ -113,16 +110,17 @@
                     body: `video_id=${encodeURIComponent(videoId)}`
                 });
 
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || 'Failed to process video');
+                const processData = await processResponse.json();
+                if (!processResponse.ok) throw new Error(processData.error || 'Failed to process video');
 
-                // Close the EventSource
-                eventSource.close();
-
-                // Update progress to complete
-                progressFill.style.width = '100%';
-                progressFill.querySelector('.progress-text').textContent = '100%';
-                processingStatus.textContent = `Processed ${data.processed_comments} comments`;
+                // Poll for progress until complete
+                let isComplete = false;
+                while (!isComplete) {
+                    isComplete = await pollProgress();
+                    if (!isComplete) {
+                        await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second between polls
+                    }
+                }
 
                 // Clear previous results
                 document.getElementById('search_results').innerHTML = '';
