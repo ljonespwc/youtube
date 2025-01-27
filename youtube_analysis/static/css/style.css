@@ -224,6 +224,51 @@ button:hover {
     font-size: 0.9em;
 }
 
+.search-summary {
+    padding: 10px;
+    margin-bottom: 15px;
+    background: #f8f9fa;
+    border-radius: 4px;
+    color: #666;
+    font-size: 0.9em;
+}
+
+.search-controls {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.search-input {
+    flex-grow: 1;
+}
+
+.results-config {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.results-config label {
+    color: #666;
+    font-size: 0.9em;
+}
+
+.results-config select {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: white;
+    color: #333;
+    font-size: 0.9em;
+}
+
+.results-config select:focus {
+    border-color: #3498db;
+    outline: none;
+}
+
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
     width: 8px;

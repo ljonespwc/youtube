@@ -30,7 +30,20 @@
 
     <div class="search-section disabled">
         <h2>Search Comments</h2>
-        <input type="text" id="search_term" placeholder="Search term">
+        <div class="search-controls">
+            <div class="search-input">
+                <input type="text" id="search_term" placeholder="Search term">
+            </div>
+            <div class="results-config">
+                <label for="results_limit">Show results:</label>
+                <select id="results_limit">
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                </select>
+            </div>
+        </div>
         <div id="search_results"></div>
     </div>
 
@@ -164,8 +177,8 @@
             }
 
             const searchTerm = document.getElementById('search_term').value.trim();
+            const limit = document.getElementById('results_limit').value;
 
-            // Explicit clearing of results
             if (!searchTerm) {
                 resultsDiv.innerHTML = '';
                 return;
@@ -178,18 +191,23 @@
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&search_term=${encodeURIComponent(searchTerm)}`
+                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&search_term=${encodeURIComponent(searchTerm)}&limit=${limit}&min_similarity=0.3`
                 });
 
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Search failed');
 
-                resultsDiv.innerHTML = data.results.map(([comment, score]) => `
-                <div class="search-result">
-                    <div class="comment">${comment}</div>
-                    <div class="score">Similarity: ${score.toFixed(4)}</div>
+                resultsDiv.innerHTML = `
+                <div class="search-summary">
+                    Showing ${data.shown_results} of ${data.total_matches} matches
                 </div>
-            `).join('');
+                ${data.results.map(([comment, score]) => `
+                    <div class="search-result">
+                        <div class="comment">${comment}</div>
+                        <div class="score">Similarity: ${(score * 100).toFixed(1)}%</div>
+                    </div>
+                `).join('')}
+            `;
 
             } catch (error) {
                 showError('search_results', `Error: ${error.message}`);
@@ -264,6 +282,14 @@
         // Event listeners
         document.getElementById('video_id').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') processVideo();
+        });
+
+        // Add event listener for the select
+        document.getElementById('results_limit').addEventListener('change', function () {
+            const searchTerm = document.getElementById('search_term').value.trim();
+            if (searchTerm) {
+                searchComments();  // Trigger new search with updated limit
+            }
         });
 
         document.getElementById('search_term').addEventListener('input', searchComments);

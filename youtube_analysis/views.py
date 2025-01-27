@@ -145,30 +145,49 @@ def process_video():
 def search_comments():
     video_id = request.form.get('video_id')
     search_term = request.form.get('search_term')
-    
-    if not video_id or not search_term:
-        return jsonify({'error': 'Missing required parameters'}), 400
+    limit = int(request.form.get('limit', 10))  # Default to 10, can be changed
+    min_similarity = float(request.form.get('min_similarity', 0.3))  # Minimum similarity threshold
     
     try:
+        # Input validation
+        if not video_id or not search_term:
+            return jsonify({'error': 'Missing required parameters'}), 400
+            
+        if limit < 1 or limit > 50:  # Reasonable limits
+            return jsonify({'error': 'Invalid limit parameter'}), 400
+
+        # Get comments and embeddings
         comments = Comment.query.filter_by(video_id=video_id).all()
         if not comments:
-            return jsonify({'error': 'No comments found for this video'}), 404
-            
+            return jsonify({'error': 'No comments found'}), 404
+
         all_comments = [c.text for c in comments]
-        embeddings = [c.embedding for c in comments if c.embedding is not None]
+        embeddings = [c.embedding for c in comments]
         
+        # Create search embedding
         search_embedding = embedding_service.create_embedding(search_term)
         if not search_embedding:
             return jsonify({'error': 'Failed to create search embedding'}), 500
         
+        # Find similar comments
         results = [
             (comment, cosine_similarity(embedding, search_embedding))
             for comment, embedding in zip(all_comments, embeddings)
-            if embedding is not None  # Add null check
+            if embedding is not None
         ]
-        top_results = sorted(results, key=lambda x: x[1]*-1)[:5]
         
-        return jsonify({'results': top_results})
+        # Filter by minimum similarity and sort
+        filtered_results = [
+            result for result in results 
+            if result[1] >= min_similarity
+        ]
+        top_results = sorted(filtered_results, key=lambda x: x[1], reverse=True)[:limit]
+        
+        return jsonify({
+            'results': top_results,
+            'total_matches': len(filtered_results),
+            'shown_results': len(top_results)
+        })
         
     except Exception as e:
         print(f"Search error: {e}")
