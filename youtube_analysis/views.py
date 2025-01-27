@@ -1,21 +1,21 @@
-from flask import Blueprint, render_template, request, jsonify
+from flask import Blueprint, render_template, request, jsonify, Response, current_app
 from .models import db, Video, Comment
 from .utils.youtube_service import get_all_comment_threads
 from .utils.summary_service import SummaryService
 from .utils.embedding_service import EmbeddingService
 from .utils.clustering import compute_clusters, cosine_similarity, calculate_optimal_clusters
-import plotly.figure_factory as ff
 import numpy as np
-from collections import defaultdict
-import os
-from datetime import time
-from flask import current_app
-import time
 from pyyoutube import Api
-from flask import Response
 import json
+import os
+import time
 
 bp = Blueprint('main', __name__, template_folder='templates')
+
+# Validate API keys at startup
+if not os.getenv('OPENAI_API_KEY') or not os.getenv('YOUTUBE_API_KEY'):
+    raise ValueError("Missing required API keys")
+
 embedding_service = EmbeddingService()
 summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
@@ -27,73 +27,113 @@ def index():
 @bp.route('/process_video', methods=['POST'])
 def process_video():
     video_id = request.form.get('video_id')
+    if not video_id:
+        return jsonify({'error': 'Video ID is required'}), 400
     
     try:
+        # Check if video already processed
         video = Video.query.get(video_id)
-        if not video:
-            video_details = api.get_video_by_id(video_id=video_id)
-            threads = get_all_comment_threads(api, video_id)
-            
-            video = Video(
-                video_id=video_id,
-                title=video_details.items[0].snippet.title
-            )
-            db.session.add(video)
-            db.session.commit()
-
-            processed_comments = 0
-            failed_embeddings = 0
-            
-            # Collect all comments first
-            comments_to_process = []
-            for t in threads:
-                for item in t.items:
-                    comment_data = {
-                        'id': item.snippet.topLevelComment.id,
-                        'author': item.snippet.topLevelComment.snippet.authorDisplayName,
-                        'text': item.snippet.topLevelComment.snippet.textDisplay
-                    }
-                    if not Comment.query.get(comment_data['id']):
-                        comments_to_process.append(comment_data)
-
-            # Process comments in batches
-            if comments_to_process:
-                texts = [c['text'] for c in comments_to_process]
-                embeddings = embedding_service.process_in_batches(texts)
-                
-                for comment_data, embedding in zip(comments_to_process, embeddings):
-                    if embedding is not None:
-                        comment = Comment(
-                            comment_id=comment_data['id'],
-                            video_id=video_id,
-                            author=comment_data['author'],
-                            text=comment_data['text'],
-                            embedding=embedding
-                        )
-                        db.session.add(comment)
-                        processed_comments += 1
-                    else:
-                        failed_embeddings += 1
-                    
-                    # Commit every 50 comments
-                    if processed_comments % 50 == 0:
-                        db.session.commit()
-
-            # Final commit
-            db.session.commit()
-
+        if video:
             return jsonify({
                 'status': 'success',
                 'video_id': video_id,
-                'processed_comments': processed_comments,
-                'failed_embeddings': failed_embeddings,
-                'total_comments': len(comments_to_process)
+                'message': 'Video already processed'
             })
+
+        # Get video details from YouTube
+        try:
+            video_details = api.get_video_by_id(video_id=video_id)
+            if not video_details.items:
+                return jsonify({'error': 'Video not found on YouTube'}), 404
+        except Exception as e:
+            return jsonify({'error': f'Failed to fetch video details: {str(e)}'}), 400
+
+        # Get comments from YouTube
+        try:
+            threads = get_all_comment_threads(api, video_id)
+            if not threads:
+                return jsonify({'error': 'No comments found for this video'}), 404
+        except Exception as e:
+            return jsonify({'error': f'Failed to fetch comments: {str(e)}'}), 400
+
+        # Create video record
+        video = Video(
+            video_id=video_id,
+            title=video_details.items[0].snippet.title
+        )
+        db.session.add(video)
+        db.session.commit()
+
+        # Process comments
+        processed_comments = 0
+        failed_embeddings = 0
+        comments_to_process = []
+
+        # Collect unique comments
+        for thread in threads:
+            for item in thread.items:
+                comment_data = {
+                    'id': item.snippet.topLevelComment.id,
+                    'author': item.snippet.topLevelComment.snippet.authorDisplayName,
+                    'text': item.snippet.topLevelComment.snippet.textDisplay
+                }
+                if not Comment.query.get(comment_data['id']):
+                    comments_to_process.append(comment_data)
+
+        if not comments_to_process:
+            return jsonify({
+                'status': 'success',
+                'video_id': video_id,
+                'message': 'No new comments to process'
+            })
+
+        # Process comments in batches
+        texts = [c['text'] for c in comments_to_process]
+        embeddings = embedding_service.process_in_batches(texts)
+        
+        if embeddings is None:
+            return jsonify({'error': 'Failed to generate embeddings'}), 500
+
+        # Create comment records
+        for comment_data, embedding in zip(comments_to_process, embeddings):
+            try:
+                if embedding is not None:
+                    comment = Comment(
+                        comment_id=comment_data['id'],
+                        video_id=video_id,
+                        author=comment_data['author'],
+                        text=comment_data['text'],
+                        embedding=embedding
+                    )
+                    db.session.add(comment)
+                    processed_comments += 1
+                else:
+                    failed_embeddings += 1
+
+                # Commit every 50 comments
+                if processed_comments > 0 and processed_comments % 50 == 0:
+                    db.session.commit()
+                    print(f"Processed {processed_comments} comments")
+
+            except Exception as e:
+                print(f"Error processing comment {comment_data['id']}: {e}")
+                failed_embeddings += 1
+                continue
+
+        # Final commit
+        try:
+            db.session.commit()
+            print(f"Processed final batch: {processed_comments % 50} comments")
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({'error': f'Failed to save comments: {str(e)}'}), 500
 
         return jsonify({
             'status': 'success',
             'video_id': video_id,
-            'message': 'Video already processed'
+            'processed_comments': processed_comments,
+            'failed_embeddings': failed_embeddings,
+            'total_comments': len(comments_to_process)
         })
 
     except Exception as e:
@@ -106,67 +146,76 @@ def search_comments():
     video_id = request.form.get('video_id')
     search_term = request.form.get('search_term')
     
-    # Get comments and embeddings
-    comments = Comment.query.filter_by(video_id=video_id).all()
-    all_comments = [c.text for c in comments]
-    embeddings = [c.embedding for c in comments]
+    if not video_id or not search_term:
+        return jsonify({'error': 'Missing required parameters'}), 400
     
-    # Create search embedding
-    search_embedding = embedding_service.create_embedding(search_term)
-    
-    # Find similar comments
-    results = [
-        (comment, cosine_similarity(embedding, search_embedding))
-        for comment, embedding in zip(all_comments, embeddings)
-    ]
-    top_results = sorted(results, key=lambda x: x[1]*-1)[:5]
-    
-    return jsonify({'results': top_results})
+    try:
+        comments = Comment.query.filter_by(video_id=video_id).all()
+        if not comments:
+            return jsonify({'error': 'No comments found for this video'}), 404
+            
+        all_comments = [c.text for c in comments]
+        embeddings = [c.embedding for c in comments if c.embedding is not None]
+        
+        search_embedding = embedding_service.create_embedding(search_term)
+        if not search_embedding:
+            return jsonify({'error': 'Failed to create search embedding'}), 500
+        
+        results = [
+            (comment, cosine_similarity(embedding, search_embedding))
+            for comment, embedding in zip(all_comments, embeddings)
+            if embedding is not None  # Add null check
+        ]
+        top_results = sorted(results, key=lambda x: x[1]*-1)[:5]
+        
+        return jsonify({'results': top_results})
+        
+    except Exception as e:
+        print(f"Search error: {e}")
+        return jsonify({'error': 'Search failed'}), 500
 
 @bp.route('/get_clusters', methods=['POST'])
 def get_clusters():
     video_id = request.form.get('video_id')
+    if not video_id:
+        return jsonify({'error': 'Video ID is required'}), 400
     
     try:
-        # Get comments and embeddings
         comments = Comment.query.filter_by(video_id=video_id).all()
+        if not comments:
+            return jsonify({'error': 'No comments found'}), 404
+            
         all_comments = [c.text for c in comments]
         embeddings = [c.embedding for c in comments if c.embedding is not None]
         
         if not embeddings:
-            return jsonify({'error': 'No embeddings found'}), 400
+            return jsonify({'error': 'No valid embeddings found'}), 400
 
-        # Calculate optimal number of clusters
         n_clusters = calculate_optimal_clusters(len(comments))
-        
-        # Convert embeddings to numpy array
         embeddings_array = np.array(embeddings)
+        groups, _ = compute_clusters(embeddings_array, all_comments, n_clusters)
         
-        # Compute clusters
-        groups, labels = compute_clusters(embeddings_array, all_comments, n_clusters)
-        
-        # Generate summaries for each cluster
-        cluster_data = {}
-        for cluster_num, comments in groups.items():
-            cluster_data[cluster_num] = {
+        # Prepare cluster data
+        cluster_data = {
+            cluster: {
                 'comments': comments,
                 'size': len(comments)
             }
+            for cluster, comments in groups.items()
+        }
         
         summaries = summary_service.summarize_clusters(cluster_data)
         
-        # Convert to format suitable for JSON
         clusters_list = [
             {
                 'cluster': int(cluster),
                 'size': len(comments),
                 'comments': comments,
-                'summary': summaries.get(cluster, "Miscellaneous Comments")  # Add summary
+                'summary': summaries.get(cluster, "Miscellaneous Comments")
             }
             for cluster, comments in groups.items()
         ]
         
-        # Sort clusters by size in descending order
         clusters_list.sort(key=lambda x: x['size'], reverse=True)
         
         return jsonify({
@@ -181,38 +230,23 @@ def get_clusters():
     
 @bp.route('/process_progress/<video_id>')
 def process_progress(video_id):
+    if not video_id:
+        return jsonify({'progress': 0, 'processed': 0, 'total': 0})
+    
     try:
-        comments = Comment.query.filter_by(video_id=video_id).count()
         video = Video.query.get(video_id)
-        
         if not video:
-            return jsonify({
-                'progress': 0,
-                'processed': 0,
-                'total': 0
-            })
+            return jsonify({'progress': 0, 'processed': 0, 'total': 0})
         
-        # Get or estimate total comments
-        total = Comment.query.filter_by(video_id=video_id).count()
-        if total == 0:
-            return jsonify({
-                'progress': 0,
-                'processed': 0,
-                'total': 0
-            })
-            
-        progress = min(100, int((comments / total) * 100))
+        processed = Comment.query.filter_by(video_id=video_id).count()
+        progress = min(100, int((processed / processed or 1) * 100))
         
         return jsonify({
             'progress': progress,
-            'processed': comments,
-            'total': total
+            'processed': processed,
+            'total': processed
         })
         
     except Exception as e:
         print(f"Progress check error: {e}")
-        return jsonify({
-            'progress': 0,
-            'processed': 0,
-            'total': 0
-        })
+        return jsonify({'progress': 0, 'processed': 0, 'total': 0})
