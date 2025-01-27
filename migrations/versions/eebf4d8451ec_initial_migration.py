@@ -1,16 +1,16 @@
-"""Create videos and comments tables
+"""Initial migration
 
-Revision ID: 35da2f01629e
+Revision ID: eebf4d8451ec
 Revises: 
-Create Date: 2025-01-26 16:45:59.578604
+Create Date: 2025-01-26 17:25:34.377059
 
 """
 from alembic import op
 import sqlalchemy as sa
-
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision = '35da2f01629e'
+revision = 'eebf4d8451ec'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -29,7 +29,7 @@ def upgrade():
     sa.Column('video_id', sa.String(length=20), nullable=True),
     sa.Column('author', sa.String(length=100), nullable=True),
     sa.Column('text', sa.Text(), nullable=True),
-    sa.Column('embedding', sa.JSON(), nullable=True),
+    sa.Column('embedding', postgresql.ARRAY(sa.Float()), nullable=True),
     sa.Column('created_at', sa.DateTime(), nullable=True),
     sa.ForeignKeyConstraint(['video_id'], ['videos.video_id'], ),
     sa.PrimaryKeyConstraint('comment_id')
