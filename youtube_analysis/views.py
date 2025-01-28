@@ -102,7 +102,7 @@ def process_batch(video_id):
         # Get current progress
         processed_count = Comment.query.filter_by(video_id=video_id).count()
 
-        # Get comments if not already fetched (only print progress first time)
+        # Get comments if not already fetched
         try:
             threads = get_all_comment_threads(api, video_id, print_progress=(processed_count == 0))
             if not threads:
@@ -114,6 +114,14 @@ def process_batch(video_id):
                 
             # Calculate total comments once
             total_comments = sum(len(thread.items) for thread in threads)
+            
+            # If we've processed all comments, we're done
+            if processed_count >= total_comments:
+                return jsonify({
+                    'status': 'completed',
+                    'processed': processed_count,
+                    'total': total_comments
+                })
         except Exception as e:
             return jsonify({'error': f'Failed to fetch comments: {str(e)}'}), 400
 
@@ -121,18 +129,30 @@ def process_batch(video_id):
         comments_to_process = []
         existing_comment_ids = set(c.comment_id for c in Comment.query.filter_by(video_id=video_id).all())
         
+        comments_checked = 0
+        remaining_to_process = total_comments - processed_count
+        batch_size = min(50, remaining_to_process)  # Adjust batch size for final batch
+        
         for thread in threads:
             for item in thread.items:
+                comments_checked += 1
+                # Skip comments we've already checked in previous batches
+                if comments_checked <= processed_count:
+                    continue
+                    
                 comment_data = {
                     'id': item.snippet.topLevelComment.id,
                     'author': item.snippet.topLevelComment.snippet.authorDisplayName,
                     'text': item.snippet.topLevelComment.snippet.textDisplay
                 }
-                if comment_data['id'] not in existing_comment_ids:
+                
+                # Only add if not already processed and has text
+                if comment_data['id'] not in existing_comment_ids and comment_data['text'].strip():
                     comments_to_process.append(comment_data)
-                    if len(comments_to_process) >= 50:  # Process 50 at a time
+                    if len(comments_to_process) >= batch_size:
                         break
-            if len(comments_to_process) >= 50:
+                
+            if len(comments_to_process) >= batch_size:
                 break
 
         if not comments_to_process:
@@ -176,6 +196,15 @@ def process_batch(video_id):
         print(f"Successfully processed {processed_in_batch} comments in this batch")
         
         total_processed = processed_count + processed_in_batch
+        
+        # Check if this was the final batch
+        if total_processed >= total_comments:
+            return jsonify({
+                'status': 'completed',
+                'processed': total_processed,
+                'total': total_comments
+            })
+        
         return jsonify({
             'status': 'in_progress',
             'processed': total_processed,
