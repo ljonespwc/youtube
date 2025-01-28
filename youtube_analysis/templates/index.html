@@ -94,6 +94,68 @@
             return id && /^[a-zA-Z0-9_-]{11}$/.test(id);
         }
 
+        // Add sentiment summary function
+        async function updateSentimentSummary() {
+            const summaryDiv = document.querySelector('.sentiment-summary');
+
+            try {
+                const response = await fetch(`/get_sentiment_summary/${state.currentVideoId}`);
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.error || 'Failed to fetch sentiment');
+
+                // Calculate percentages
+                const total = data.total;
+                const posPercent = ((data.positive / total) * 100).toFixed(1);
+                const negPercent = ((data.negative / total) * 100).toFixed(1);
+                const neuPercent = ((data.neutral / total) * 100).toFixed(1);
+                const toxicPercent = ((data.toxic / total) * 100).toFixed(1);
+
+                summaryDiv.innerHTML = `
+                <div class="sentiment-bars">
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😊 Positive</span>
+                            <span>${data.positive} (${posPercent}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar positive" style="width: ${posPercent}%"></div>
+                        </div>
+                    </div>
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😐 Neutral</span>
+                            <span>${data.neutral} (${neuPercent}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar neutral" style="width: ${neuPercent}%"></div>
+                        </div>
+                    </div>
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😟 Negative</span>
+                            <span>${data.negative} (${negPercent}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar negative" style="width: ${negPercent}%"></div>
+                        </div>
+                    </div>
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>⚠️ Toxic</span>
+                            <span>${data.toxic} (${toxicPercent}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar toxic" style="width: ${toxicPercent}%"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            } catch (error) {
+                summaryDiv.innerHTML = `<div class="error">Error loading sentiment analysis</div>`;
+            }
+        }
+
         async function processVideo() {
             const videoId = document.getElementById('video_id').value.trim();
             if (!videoId || !isValidYouTubeID(videoId)) {
@@ -154,6 +216,10 @@
 
                 // Automatically trigger clustering
                 await getClusters();
+
+                // After successful video processing
+                document.querySelector('.sentiment-section').classList.remove('disabled');
+                await updateSentimentSummary();
 
             } catch (error) {
                 showError('youtube_player', `Error: ${error.message}`);
@@ -289,24 +355,26 @@
 
                 // Update clusters with improved visualization
                 const clustersDiv = document.getElementById('clusters_results');
-                clustersDiv.innerHTML = data.clusters.map(cluster => `
-                    <div class="cluster">
-                        <div class="cluster-header">
-                            <div class="cluster-title">
-                                <h3>${cluster.summary || 'Miscellaneous Comments'}</h3>
-                                <span class="cluster-size">${cluster.size} comments</span>
+                const MIN_CLUSTER_SIZE = 5;
+
+                // Filter and display only clusters with 5 or more comments
+                clustersDiv.innerHTML = data.clusters
+                    .filter(cluster => cluster.size >= MIN_CLUSTER_SIZE)  // Add this line
+                    .map(cluster => `
+                        <div class="cluster">
+                            <div class="cluster-header">
+                                <div class="cluster-title">
+                                    <h3>${cluster.summary}</h3>
+                                    <span class="cluster-size">${cluster.size} comments</span>
+                                </div>
+                            </div>
+                            <div class="cluster-comments">
+                                ${cluster.comments.map(comment => `
+                                    <div class="comment">${comment}</div>
+                                `).join('')}
                             </div>
                         </div>
-                        <div class="cluster-comments">
-                            ${cluster.comments.length ? 
-                                cluster.comments.map(comment => `
-                                    <div class="comment">${comment || 'Empty comment'}</div>
-                                `).join('') : 
-                                '<div class="no-comments">No comments in this cluster</div>'
-                            }
-                        </div>
-                    </div>
-                `).join('');
+                    `).join('');
 
             } catch (error) {
                 showError('clusters_results', `Error: ${error.message}`);

@@ -2,6 +2,7 @@ from flask import Blueprint, render_template, request, jsonify, Response, curren
 from .models import db, Video, Comment
 from .utils.youtube_service import get_all_comment_threads
 from .utils.summary_service import SummaryService
+from .utils.sentiment_service import SentimentService
 from .utils.embedding_service import EmbeddingService
 from .utils.clustering import compute_clusters, cosine_similarity, calculate_optimal_clusters
 import numpy as np
@@ -17,6 +18,7 @@ if not os.getenv('OPENAI_API_KEY') or not os.getenv('YOUTUBE_API_KEY'):
     raise ValueError("Missing required API keys")
 
 embedding_service = EmbeddingService()
+sentiment_service = SentimentService(embedding_service)
 summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
 
@@ -98,12 +100,20 @@ def process_video():
         for comment_data, embedding in zip(comments_to_process, embeddings):
             try:
                 if embedding is not None:
+                    # Get both sentiment and toxicity
+                    sentiment_score, is_toxic = sentiment_service.analyze_comment(
+                        comment_data['text'],
+                        embedding=embedding
+                    )
+                    
                     comment = Comment(
                         comment_id=comment_data['id'],
                         video_id=video_id,
                         author=comment_data['author'],
                         text=comment_data['text'],
-                        embedding=embedding
+                        embedding=embedding,
+                        sentiment_score=sentiment_score,
+                        is_toxic=is_toxic  # Add this
                     )
                     db.session.add(comment)
                     processed_comments += 1
@@ -113,7 +123,7 @@ def process_video():
                 # Commit every 50 comments
                 if processed_comments > 0 and processed_comments % 50 == 0:
                     db.session.commit()
-                    print(f"Processed {processed_comments} comments")
+                    print(f"Processed {processed_comments} comments with sentiment")
 
             except Exception as e:
                 print(f"Error processing comment {comment_data['id']}: {e}")
@@ -128,12 +138,25 @@ def process_video():
             db.session.rollback()
             return jsonify({'error': f'Failed to save comments: {str(e)}'}), 500
 
+        # Calculate sentiment summary for response
+        total_comments = len([c for c in Comment.query.filter_by(video_id=video_id).all()])
+        positive_comments = len([c for c in Comment.query.filter_by(video_id=video_id).all() 
+                               if c.sentiment_category == 'positive'])
+        negative_comments = len([c for c in Comment.query.filter_by(video_id=video_id).all() 
+                               if c.sentiment_category == 'negative'])
+
         return jsonify({
             'status': 'success',
             'video_id': video_id,
             'processed_comments': processed_comments,
             'failed_embeddings': failed_embeddings,
-            'total_comments': len(comments_to_process)
+            'total_comments': len(comments_to_process),
+            'sentiment_summary': {
+                'total': total_comments,
+                'positive': positive_comments,
+                'negative': negative_comments,
+                'neutral': total_comments - positive_comments - negative_comments
+            }
         })
 
     except Exception as e:
@@ -269,3 +292,27 @@ def process_progress(video_id):
     except Exception as e:
         print(f"Progress check error: {e}")
         return jsonify({'progress': 0, 'processed': 0, 'total': 0})
+    
+@bp.route('/get_sentiment_summary/<video_id>')
+def get_sentiment_summary(video_id):
+    try:
+        comments = Comment.query.filter_by(video_id=video_id).all()
+        
+        if not comments:
+            return jsonify({'error': 'No comments found'}), 404
+        
+        toxic_comments = [c for c in comments if c.is_toxic]
+        
+        summary = {
+            'positive': len([c for c in comments if c.sentiment_category == 'positive']),
+            'neutral': len([c for c in comments if c.sentiment_category == 'neutral']),
+            'negative': len([c for c in comments if c.sentiment_category == 'negative']),
+            'total': len(comments),
+            'toxic': len(toxic_comments),
+            'toxic_percentage': round((len(toxic_comments) / len(comments)) * 100, 1) if comments else 0
+        }
+        
+        return jsonify(summary)
+    except Exception as e:
+        print(f"Error getting sentiment summary: {e}")
+        return jsonify({'error': 'Failed to get sentiment summary'}), 500

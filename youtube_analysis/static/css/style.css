@@ -366,6 +366,16 @@ mark {
     background: #e74c3c;
 }
 
+.bar.toxic {
+    background: #9b59b6;
+    /* Purple for toxic */
+}
+
+/* Optional: Add hover effect for toxic bar */
+.sentiment-bar-container:hover .bar.toxic {
+    background: #8e44ad;
+}
+
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
     width: 8px;
