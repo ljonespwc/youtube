@@ -47,6 +47,11 @@
         <div id="search_results"></div>
     </div>
 
+    <div class="sentiment-section disabled">
+        <h2>Comment Sentiment</h2>
+        <div class="sentiment-summary"></div>
+    </div>
+
     <div class="cluster-section disabled">
         <h2>Comment Themes</h2>
         <div id="cluster_info"></div>
@@ -197,13 +202,30 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Search failed');
 
+                // Add highlighting function
+                function highlightSearchTerm(text) {
+                    const searchWords = searchTerm.toLowerCase().split(/\s+/);
+                    let highlightedText = text;
+
+                    // Escape special characters in search words
+                    searchWords.forEach(word => {
+                        if (word.length > 0) {
+                            const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                            const regex = new RegExp(`(${escapedWord})`, 'gi');
+                            highlightedText = highlightedText.replace(regex, '<mark>$1</mark>');
+                        }
+                    });
+
+                    return highlightedText;
+                }
+
                 resultsDiv.innerHTML = `
                 <div class="search-summary">
                     Showing ${data.shown_results} of ${data.total_matches} matches
                 </div>
                 ${data.results.map(([comment, score]) => `
                     <div class="search-result">
-                        <div class="comment">${comment}</div>
+                        <div class="comment">${highlightSearchTerm(comment)}</div>
                         <div class="score">Similarity: ${(score * 100).toFixed(1)}%</div>
                     </div>
                 `).join('')}
@@ -234,7 +256,19 @@
             }
 
             try {
-                showLoading('clusters_results');
+                // Show clustering progress
+                const clusterInfo = document.getElementById('cluster_info');
+                clusterInfo.innerHTML = `
+                <div class="cluster-progress">
+                    <div class="progress-message">
+                        <div class="spinner"></div>
+                        <span>Analyzing comments and generating cluster summaries...</span>
+                    </div>
+                </div>
+            `;
+
+                document.getElementById('clusters_results').innerHTML = ''; // Clear existing results
+
                 const response = await fetch('/get_clusters', {
                     method: 'POST',
                     headers: {
@@ -246,10 +280,10 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Clustering failed');
 
-                // Show cluster info
-                document.getElementById('cluster_info').innerHTML = `
+                // Update info with results
+                clusterInfo.innerHTML = `
                 <div class="info-box">
-                    Analyzing ${data.total_comments} top-level comments in ${data.cluster_count} clusters
+                    Analyzing ${data.total_comments} comments in ${data.cluster_count} clusters
                 </div>
             `;
 
