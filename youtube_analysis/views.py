@@ -47,9 +47,21 @@ def process_video():
 
         # Get video details from YouTube
         try:
-            video_details = api.get_video_by_id(video_id=video_id)
+            video_details = api.get_video_by_id(
+                video_id=video_id,
+                parts=["snippet", "statistics"]  # Separate parts in list
+            )
             if not video_details.items:
                 return jsonify({'error': 'Video not found on YouTube'}), 404
+
+            # Get comment count from video statistics
+            comment_count = int(video_details.items[0].statistics.commentCount)
+
+            # Check if comments exceed beta limit
+            if comment_count > 1000:
+                return jsonify({
+                    'error': f'This video has {comment_count:,} comments. During the beta phase, we can only process videos with 1,000 comments or fewer.'
+                }), 400
         except Exception as e:
             return jsonify({'error': f'Failed to fetch video details: {str(e)}'}), 400
 

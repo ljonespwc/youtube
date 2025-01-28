@@ -196,15 +196,19 @@
                 });
 
                 const processData = await processResponse.json();
-                if (!processResponse.ok) throw new Error(processData.error || 'Failed to process video');
+                if (!processResponse.ok) {
+                    // Show error in a flash-message style
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'alert alert-danger alert-dismissible fade show';
+                    errorDiv.innerHTML = `
+                        ${processData.error}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    `;
+                    document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
 
-                // Poll for progress until complete
-                let isComplete = false;
-                while (!isComplete) {
-                    isComplete = await pollProgress();
-                    if (!isComplete) {
-                        await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second between polls
-                    }
+                    // Hide progress bar if showing
+                    document.getElementById('progress_container').style.display = 'none';
+                    return;
                 }
 
                 // Clear previous results
