@@ -241,6 +241,7 @@
 
         const searchComments = debounce(async function () {
             const resultsDiv = document.getElementById('search_results');
+            const MIN_SIMILARITY = 0.4; 
 
             if (!state.currentVideoId) {
                 showError('search_results', 'Please process a video first');
@@ -262,18 +263,16 @@
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&search_term=${encodeURIComponent(searchTerm)}&limit=${limit}&min_similarity=0.3`
+                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&search_term=${encodeURIComponent(searchTerm)}&limit=${limit}&min_similarity=${MIN_SIMILARITY}`
                 });
 
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Search failed');
 
-                // Add highlighting function
                 function highlightSearchTerm(text) {
                     const searchWords = searchTerm.toLowerCase().split(/\s+/);
                     let highlightedText = text;
 
-                    // Escape special characters in search words
                     searchWords.forEach(word => {
                         if (word.length > 0) {
                             const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -286,16 +285,18 @@
                 }
 
                 resultsDiv.innerHTML = `
-                <div class="search-summary">
-                    Showing ${data.shown_results} of ${data.total_matches} matches
-                </div>
-                ${data.results.map(([comment, score]) => `
-                    <div class="search-result">
-                        <div class="comment">${highlightSearchTerm(comment)}</div>
-                        <div class="score">Similarity: ${(score * 100).toFixed(1)}%</div>
+                    <div class="search-summary">
+                        Showing ${data.shown_results} of ${data.total_matches} matches
                     </div>
-                `).join('')}
-            `;
+                    ${data.results.map(([comment, score, sentiment]) => `
+                        <div class="search-result">
+                            <div class="comment ${getSentimentClass(sentiment)}">
+                                ${highlightSearchTerm(comment)}
+                            </div>
+                            <div class="score">Similarity: ${(score * 100).toFixed(1)}%</div>
+                        </div>
+                    `).join('')}
+                `;
 
             } catch (error) {
                 showError('search_results', `Error: ${error.message}`);
@@ -305,6 +306,13 @@
         // Add an immediate clear function
         function clearSearchResults() {
             document.getElementById('search_results').innerHTML = '';
+        }
+
+        // Add this helper function
+        function getSentimentClass(sentiment) {
+            if (sentiment <= -0.1) return 'negative-comment';
+            if (sentiment >= 0.1) return 'positive-comment';
+            return '';
         }
 
         // Add both event listeners
@@ -387,13 +395,6 @@
                             </div>
                         </div>
                     `).join('');
-
-                // Add this helper function
-                function getSentimentClass(sentiment) {
-                    if (sentiment <= -0.1) return 'negative-comment';
-                    if (sentiment >= 0.1) return 'positive-comment';
-                    return '';
-                }
 
             } catch (error) {
                 showError('clusters_results', `Error: ${error.message}`);
