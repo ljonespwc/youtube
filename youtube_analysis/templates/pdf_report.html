@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .sentiment-bar {
+            height: 20px;
+            margin: 5px 0;
+            border-radius: 3px;
+        }
+
+        .positive {
+            background-color: #2ecc71;
+        }
+
+        .neutral {
+            background-color: #95a5a6;
+        }
+
+        .negative {
+            background-color: #e74c3c;
+        }
+
+        .toxic {
+            background-color: #9b59b6;
+        }
+
+        .cluster {
+            margin: 20px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+        }
+
+        .comment {
+            padding: 5px 0;
+        }
+
+        .positive-comment {
+            background-color: rgba(46, 204, 113, 0.1);
+        }
+
+        .negative-comment {
+            background-color: rgba(231, 76, 60, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <h1>YouTube Comment Analysis Report</h1>
+    <p>Video: {{ video.title }}</p>
+
+    <h2>Sentiment Analysis</h2>
+    {% for category in sentiment_data %}
+    <div>
+        <div>{{ category.label }}: {{ category.count }} ({{ category.percentage }}%)</div>
+        <div class="sentiment-bar {{ category.class }}" style="width: {{ category.percentage }}%"></div>
+    </div>
+    {% endfor %}
+
+    <h2>Comment Themes (Showing positive and negative sentiment comments only)</h2>
+    {% for cluster in clusters %}
+    <div class="cluster">
+        <h3>{{ cluster.summary }} ({{ cluster.size }} comments)</h3>
+        {% for comment in cluster.comments[:5] %}
+        <div
+            class="comment {{ 'positive-comment' if comment.sentiment >= 0.1 else 'negative-comment' if comment.sentiment <= -0.1 else '' }}">
+            {{ comment.text }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</body>
+
+</html>

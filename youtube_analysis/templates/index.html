@@ -46,6 +46,13 @@
     <div id="search_results"></div>
 </div>
 
+<div class="pdf-download-section disabled" style="text-align: right; margin: 20px 0;">
+    <button id="downloadPdfBtn" class="btn btn-primary" onclick="generatePdf()" disabled>
+        Download PDF Report
+        <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+    </button>
+</div>
+
 <div class="sentiment-section disabled">
     <h2>Comment Sentiment</h2>
     <div class="sentiment-summary"></div>
@@ -93,6 +100,36 @@
         // Main functions
         function isValidYouTubeID(id) {
             return id && /^[a-zA-Z0-9_-]{11}$/.test(id);
+        }
+
+        async function generatePdf() {
+            const btn = document.getElementById('downloadPdfBtn');
+            const spinner = btn.querySelector('.spinner-border');
+
+            try {
+                // Disable button and show spinner
+                btn.disabled = true;
+                spinner.classList.remove('d-none');
+
+                // Open PDF in new tab
+                window.open(`/generate_pdf/${state.currentVideoId}`, '_blank');
+
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'alert alert-danger alert-dismissible fade show';
+                errorDiv.innerHTML = `
+                Error generating PDF report
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+                document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
+            } finally {
+                // Re-enable button and hide spinner after a short delay
+                setTimeout(() => {
+                    btn.disabled = false;
+                    spinner.classList.add('d-none');
+                }, 1000);
+            }
         }
 
         // Add sentiment summary function
@@ -231,6 +268,10 @@
 
                         // Automatically trigger clustering
                         await getClusters();
+
+                        // Enable PDF button
+                        document.querySelector('.pdf-download-section').classList.remove('disabled');
+                        document.getElementById('downloadPdfBtn').disabled = false;
 
                         // After successful video processing
                         document.querySelector('.sentiment-section').classList.remove('disabled');
