@@ -49,7 +49,7 @@ def process_video():
         try:
             video_details = api.get_video_by_id(
                 video_id=video_id,
-                parts=["snippet", "statistics"]  # Separate parts in list
+                parts=["snippet", "statistics"]
             )
             if not video_details.items:
                 return jsonify({'error': 'Video not found on YouTube'}), 404
@@ -65,30 +65,57 @@ def process_video():
         except Exception as e:
             return jsonify({'error': f'Failed to fetch video details: {str(e)}'}), 400
 
-        # Get comments from YouTube
-        try:
-            threads = get_all_comment_threads(api, video_id)
-            if not threads:
-                return jsonify({'error': 'No comments found for this video'}), 404
-        except Exception as e:
-            return jsonify({'error': f'Failed to fetch comments: {str(e)}'}), 400
-
         # Create video record
         video = Video(
             video_id=video_id,
             title=video_details.items[0].snippet.title,
-            user_id=current_user.id  # Add this line
+            user_id=current_user.id
         )
         db.session.add(video)
         db.session.commit()
 
-        # Process comments
-        processed_comments = 0
-        failed_embeddings = 0
-        comments_to_process = []
+        # Return success to start batch processing
+        return jsonify({
+            'status': 'initiated',
+            'video_id': video_id,
+            'total_comments': comment_count
+        })
 
-        # Collect unique comments
+    except Exception as e:
+        print(f"Process video error: {e}")
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+@bp.route('/process_batch/<video_id>', methods=['POST'])
+@login_required
+def process_batch(video_id):
+    try:
+        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
+        if not video:
+            return jsonify({'error': 'Video not found'}), 404
+
+        # Get current progress
+        processed_count = Comment.query.filter_by(video_id=video_id).count()
+
+        # Get comments if not already fetched (only print progress first time)
+        try:
+            threads = get_all_comment_threads(api, video_id, print_progress=(processed_count == 0))
+            if not threads:
+                return jsonify({
+                    'status': 'completed',
+                    'processed': 0,
+                    'total': 0
+                })
+                
+            # Calculate total comments once
+            total_comments = sum(len(thread.items) for thread in threads)
+        except Exception as e:
+            return jsonify({'error': f'Failed to fetch comments: {str(e)}'}), 400
+
+        # Collect next batch of unprocessed comments
+        comments_to_process = []
         existing_comment_ids = set(c.comment_id for c in Comment.query.filter_by(video_id=video_id).all())
+        
         for thread in threads:
             for item in thread.items:
                 comment_data = {
@@ -98,83 +125,60 @@ def process_video():
                 }
                 if comment_data['id'] not in existing_comment_ids:
                     comments_to_process.append(comment_data)
+                    if len(comments_to_process) >= 50:  # Process 50 at a time
+                        break
+            if len(comments_to_process) >= 50:
+                break
 
         if not comments_to_process:
             return jsonify({
-                'status': 'success',
-                'video_id': video_id,
-                'message': 'No new comments to process'
+                'status': 'completed',
+                'processed': processed_count,
+                'total': total_comments
             })
 
-        # Process comments in batches
+        # Process batch
+        print(f"Processing batch of {len(comments_to_process)} comments ({processed_count + 1}-{processed_count + len(comments_to_process)} of {total_comments})")
+        
         texts = [c['text'] for c in comments_to_process]
         embeddings = embedding_service.process_in_batches(texts)
         
         if embeddings is None:
             return jsonify({'error': 'Failed to generate embeddings'}), 500
 
-        # Process in smaller batches for database operations
-        db_batch_size = 50
-        for i in range(0, len(comments_to_process), db_batch_size):
-            batch = comments_to_process[i:i + db_batch_size]
-            batch_embeddings = embeddings[i:i + db_batch_size]
-            
-            try:
-                for comment_data, embedding in zip(batch, batch_embeddings):
-                    # Double check if comment exists right before insertion
-                    if Comment.query.get(comment_data['id']) is None and embedding is not None:
-                        sentiment_score, is_toxic = sentiment_service.analyze_comment(
-                            comment_data['text'],
-                            embedding=embedding
-                        )
-                        
-                        comment = Comment(
-                            comment_id=comment_data['id'],
-                            video_id=video_id,
-                            author=comment_data['author'],
-                            text=comment_data['text'],
-                            embedding=embedding,
-                            sentiment_score=sentiment_score,
-                            is_toxic=is_toxic
-                        )
-                        db.session.add(comment)
-                        processed_comments += 1
-                    else:
-                        failed_embeddings += 1
+        # Process comments
+        processed_in_batch = 0
+        for comment_data, embedding in zip(comments_to_process, embeddings):
+            if embedding is not None:
+                sentiment_score, is_toxic = sentiment_service.analyze_comment(
+                    comment_data['text'],
+                    embedding=embedding
+                )
                 
-                db.session.commit()
-                print(f"Processed {processed_comments} comments with sentiment")
-                
-            except Exception as e:
-                print(f"Error in batch {i//db_batch_size + 1}: {e}")
-                db.session.rollback()
-                continue
-
-        # Calculate sentiment summary
-        comments = Comment.query.filter_by(video_id=video_id).all()
-        total_comments = len(comments)
-        sentiment_counts = {
-            'positive': len([c for c in comments if c.sentiment_category == 'positive']),
-            'negative': len([c for c in comments if c.sentiment_category == 'negative']),
-            'neutral': len([c for c in comments if c.sentiment_category == 'neutral'])
-        }
-
+                comment = Comment(
+                    comment_id=comment_data['id'],
+                    video_id=video_id,
+                    author=comment_data['author'],
+                    text=comment_data['text'],
+                    embedding=embedding,
+                    sentiment_score=sentiment_score,
+                    is_toxic=is_toxic
+                )
+                db.session.add(comment)
+                processed_in_batch += 1
+        
+        db.session.commit()
+        print(f"Successfully processed {processed_in_batch} comments in this batch")
+        
+        total_processed = processed_count + processed_in_batch
         return jsonify({
-            'status': 'success',
-            'video_id': video_id,
-            'processed_comments': processed_comments,
-            'failed_embeddings': failed_embeddings,
-            'total_comments': len(comments_to_process),
-            'sentiment_summary': {
-                'total': total_comments,
-                'positive': sentiment_counts['positive'],
-                'negative': sentiment_counts['negative'],
-                'neutral': sentiment_counts['neutral']
-            }
+            'status': 'in_progress',
+            'processed': total_processed,
+            'total': total_comments
         })
 
     except Exception as e:
-        print(f"Process video error: {e}")
+        print(f"Batch processing error: {e}")
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 

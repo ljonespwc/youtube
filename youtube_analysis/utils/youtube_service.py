@@ -3,21 +3,9 @@ from typing import List, Optional
 import os
 from time import sleep
 
-def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_retries: int = 3) -> List:
+def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_retries: int = 3, print_progress: bool = False) -> List:
     """
     Fetch all comment threads for a YouTube video with pagination and retry logic.
-    
-    Args:
-        api: Initialized YouTube API client
-        video_id: YouTube video ID to fetch comments for
-        per_page: Number of comments to fetch per request (default: 100)
-        max_retries: Maximum number of retry attempts for failed requests (default: 3)
-    
-    Returns:
-        List of comment thread responses
-        
-    Raises:
-        ValueError: If video_id is invalid or empty
     """
     if not video_id:
         raise ValueError("Video ID cannot be empty")
@@ -38,7 +26,6 @@ def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_re
                 parts=['snippet']
             )
             
-            # Reset retry count on successful request
             retry_count = 0
             
             if not response or not response.items:
@@ -46,13 +33,13 @@ def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_re
             
             threads.append(response)
             total_comments += len(response.items)
-            print(f"Fetched {len(response.items)} top-level comments. Total: {total_comments}")
+            if print_progress:  # Only print if flag is True
+                print(f"Fetched {len(response.items)} top-level comments. Total: {total_comments}")
             
             token = getattr(response, 'nextPageToken', None)
             if not token:
                 break
                 
-            # Add small delay to avoid rate limits
             sleep(0.1)
             
         except Exception as e:
@@ -62,10 +49,10 @@ def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_re
                 break
                 
             print(f"Error fetching comments (attempt {retry_count}/{max_retries}): {e}")
-            sleep(1 * retry_count)  # Exponential backoff
+            sleep(1 * retry_count)
             continue
     
-    if not threads:
+    if not threads and print_progress:
         print(f"Warning: No comments found for video {video_id}")
         
     return threads

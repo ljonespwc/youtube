@@ -174,20 +174,8 @@
                 state.currentVideoId = videoId;
                 createYouTubeEmbed(videoId);
 
-                // Start progress polling
-                const pollProgress = async () => {
-                    const response = await fetch(`/process_progress/${videoId}`);
-                    const data = await response.json();
-
-                    progressFill.style.width = `${data.progress}%`;
-                    progressFill.querySelector('.progress-text').textContent = `${data.progress}%`;
-                    processingStatus.textContent = `Processing comments... ${data.processed}/${data.total}`;
-
-                    return data.progress === 100;
-                };
-
-                // Start the main processing
-                const processResponse = await fetch('/process_video', {
+                // Start the initial processing
+                const initResponse = await fetch('/process_video', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
@@ -195,15 +183,15 @@
                     body: `video_id=${encodeURIComponent(videoId)}`
                 });
 
-                const processData = await processResponse.json();
-                if (!processResponse.ok) {
+                const initData = await initResponse.json();
+                if (!initResponse.ok) {
                     // Show error in a flash-message style
                     const errorDiv = document.createElement('div');
                     errorDiv.className = 'alert alert-danger alert-dismissible fade show';
                     errorDiv.innerHTML = `
-                        ${processData.error}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    `;
+                    ${initData.error}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
                     document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
 
                     // Hide progress bar if showing
@@ -211,20 +199,47 @@
                     return;
                 }
 
-                // Clear previous results
-                document.getElementById('search_results').innerHTML = '';
-                document.getElementById('clusters_results').innerHTML = '';
+                // Start batch processing
+                let processing = true;
+                while (processing) {
+                    const batchResponse = await fetch(`/process_batch/${videoId}`, {
+                        method: 'POST'
+                    });
+                    const batchData = await batchResponse.json();
 
-                // Enable search and clustering sections
-                document.querySelector('.search-section').classList.remove('disabled');
-                document.querySelector('.cluster-section').classList.remove('disabled');
+                    if (!batchResponse.ok) {
+                        throw new Error(batchData.error || 'Failed to process batch');
+                    }
 
-                // Automatically trigger clustering
-                await getClusters();
+                    // Update progress display
+                    progressFill.style.width = `${Math.min(100, (batchData.processed / batchData.total) * 100)}%`;
+                    progressFill.querySelector('.progress-text').textContent =
+                        `${Math.min(100, Math.round((batchData.processed / batchData.total) * 100))}%`;
+                    processingStatus.textContent =
+                        `Processing comments... ${batchData.processed}/${batchData.total}`;
 
-                // After successful video processing
-                document.querySelector('.sentiment-section').classList.remove('disabled');
-                await updateSentimentSummary();
+                    if (batchData.status === 'completed') {
+                        processing = false;
+
+                        // Clear previous results
+                        document.getElementById('search_results').innerHTML = '';
+                        document.getElementById('clusters_results').innerHTML = '';
+
+                        // Enable search and clustering sections
+                        document.querySelector('.search-section').classList.remove('disabled');
+                        document.querySelector('.cluster-section').classList.remove('disabled');
+
+                        // Automatically trigger clustering
+                        await getClusters();
+
+                        // After successful video processing
+                        document.querySelector('.sentiment-section').classList.remove('disabled');
+                        await updateSentimentSummary();
+                    }
+
+                    // Add small delay between batches
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
 
             } catch (error) {
                 showError('youtube_player', `Error: ${error.message}`);
