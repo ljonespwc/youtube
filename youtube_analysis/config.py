@@ -7,3 +7,5 @@ class Config:
     YOUTUBE_API_KEY = os.environ.get('YOUTUBE_API_KEY')
     OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY') 
     HF_API_KEY = os.environ.get('HF_API_KEY')
+    GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID')
+    GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET')

@@ -1,4 +1,5 @@
 from flask import Blueprint, render_template, request, jsonify, Response, current_app
+from flask_login import login_required, current_user
 from .models import db, Video, Comment
 from .utils.youtube_service import get_all_comment_threads
 from .utils.summary_service import SummaryService
@@ -23,10 +24,12 @@ summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
 
 @bp.route('/')
+@login_required
 def index():
     return render_template('index.html')
 
 @bp.route('/process_video', methods=['POST'])
+@login_required
 def process_video():
     video_id = request.form.get('video_id')
     if not video_id:
@@ -34,7 +37,7 @@ def process_video():
     
     try:
         # Check if video already processed
-        video = Video.query.get(video_id)
+        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
         if video:
             return jsonify({
                 'status': 'success',
@@ -61,7 +64,8 @@ def process_video():
         # Create video record
         video = Video(
             video_id=video_id,
-            title=video_details.items[0].snippet.title
+            title=video_details.items[0].snippet.title,
+            user_id=current_user.id  # Add this line
         )
         db.session.add(video)
         db.session.commit()
@@ -163,6 +167,7 @@ def process_video():
         return jsonify({'error': str(e)}), 500
 
 @bp.route('/search_comments', methods=['POST'])
+@login_required
 def search_comments():
     video_id = request.form.get('video_id')
     search_term = request.form.get('search_term')
@@ -178,6 +183,9 @@ def search_comments():
             return jsonify({'error': 'Invalid limit parameter'}), 400
 
         # Get comments and embeddings
+        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
+        if not video:
+            return jsonify({'error': 'Video not found or unauthorized'}), 404
         comments = Comment.query.filter_by(video_id=video_id).all()
         if not comments:
             return jsonify({'error': 'No comments found'}), 404
@@ -226,12 +234,17 @@ def search_comments():
         return jsonify({'error': 'Search failed'}), 500
 
 @bp.route('/get_clusters', methods=['POST'])
+@login_required
 def get_clusters():
     video_id = request.form.get('video_id')
     if not video_id:
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
+        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
+        if not video:
+            return jsonify({'error': 'Video not found or unauthorized'}), 404
+        
         comments = Comment.query.filter_by(video_id=video_id).all()
         if not comments:
             return jsonify({'error': 'No comments found'}), 404
@@ -286,12 +299,13 @@ def get_clusters():
         return jsonify({'error': str(e)}), 500
     
 @bp.route('/process_progress/<video_id>')
+@login_required
 def process_progress(video_id):
     if not video_id:
         return jsonify({'progress': 0, 'processed': 0, 'total': 0})
     
     try:
-        video = Video.query.get(video_id)
+        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
         if not video:
             return jsonify({'progress': 0, 'processed': 0, 'total': 0})
         
@@ -309,8 +323,12 @@ def process_progress(video_id):
         return jsonify({'progress': 0, 'processed': 0, 'total': 0})
     
 @bp.route('/get_sentiment_summary/<video_id>')
+@login_required
 def get_sentiment_summary(video_id):
     try:
+        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
+        if not video:
+            return jsonify({'error': 'Video not found or unauthorized'}), 404
         comments = Comment.query.filter_by(video_id=video_id).all()
         
         if not comments:

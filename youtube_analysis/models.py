@@ -1,7 +1,19 @@
 from . import db
+from flask_login import UserMixin
 from datetime import datetime
 from sqlalchemy.types import TypeDecorator, Float
 from sqlalchemy.dialects.postgresql import ARRAY
+
+class User(UserMixin, db.Model):
+    __tablename__ = 'users'
+    id = db.Column(db.String(255), primary_key=True)
+    email = db.Column(db.String(100), nullable=False, unique=True)
+    name = db.Column(db.String(100), nullable=True)
+    profile_pic = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_login = db.Column(db.DateTime, default=datetime.utcnow)
+    # Relationship to videos
+    videos = db.relationship('Video', backref='user', lazy=True)
 
 class Video(db.Model):
     __tablename__ = 'videos'
@@ -9,6 +21,8 @@ class Video(db.Model):
     title = db.Column(db.String(200))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     comments = db.relationship('Comment', backref='video', lazy=True)
+    # Add user relationship
+    user_id = db.Column(db.String(255), db.ForeignKey('users.id'), nullable=False)
 
 class Comment(db.Model):
     __tablename__ = 'comments'

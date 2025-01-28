@@ -1,63 +1,58 @@
-<!DOCTYPE html>
-<html>
+{% extends "base.html" %}
 
-<head>
-    <title>YouTube Comment Explorer</title>
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
+{% block title %}Home{% endblock %}
 
-<body>
-    <h1>YouTube Comment Explorer</h1>
+{% block content %}
+<div class="input-group">
+    <input type="text" id="video_id" placeholder="Enter YouTube Video ID">
+    <button onclick="processVideo()">Process Video</button>
+</div>
 
-    <div class="input-group">
-        <input type="text" id="video_id" placeholder="Enter YouTube Video ID">
-        <button onclick="processVideo()">Process Video</button>
-    </div>
-
-    <div class="progress-container" id="progress_container">
-        <div class="progress-bar">
-            <div class="progress-fill" id="progress_fill">
-                <span class="progress-text">0%</span>
-            </div>
-        </div>
-        <div class="processing-status" id="processing_status">
-            Processing comments...
+<div class="progress-container" id="progress_container">
+    <div class="progress-bar">
+        <div class="progress-fill" id="progress_fill">
+            <span class="progress-text">0%</span>
         </div>
     </div>
+    <div class="processing-status" id="processing_status">
+        Processing comments...
+    </div>
+</div>
 
-    <div id="youtube_player"></div>
+<div id="youtube_player"></div>
 
-    <div class="search-section disabled">
-        <h2>Search Comments</h2>
-        <div class="search-controls">
-            <div class="search-input">
-                <input type="text" id="search_term" placeholder="Search term">
-            </div>
-            <div class="results-config">
-                <label for="results_limit">Show results:</label>
-                <select id="results_limit">
-                    <option value="5">5</option>
-                    <option value="10" selected>10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                </select>
-            </div>
+<div class="search-section disabled">
+    <h2>Search Comments</h2>
+    <div class="search-controls">
+        <div class="search-input">
+            <input type="text" id="search_term" placeholder="Search term">
         </div>
-        <div id="search_results"></div>
+        <div class="results-config">
+            <label for="results_limit">Show results:</label>
+            <select id="results_limit">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+            </select>
+        </div>
     </div>
+    <div id="search_results"></div>
+</div>
 
-    <div class="sentiment-section disabled">
-        <h2>Comment Sentiment</h2>
-        <div class="sentiment-summary"></div>
-    </div>
+<div class="sentiment-section disabled">
+    <h2>Comment Sentiment</h2>
+    <div class="sentiment-summary"></div>
+</div>
 
-    <div class="cluster-section disabled">
-        <h2>Comment Themes</h2>
-        <div id="cluster_info"></div>
-        <div id="clusters_results"></div>
-    </div>
+<div class="cluster-section disabled">
+    <h2>Comment Themes</h2>
+    <div id="cluster_info"></div>
+    <div id="clusters_results"></div>
+</div>
+{% endblock %}
 
+{% block scripts %}
     <script>
         // Global state management
         const state = {
@@ -416,6 +411,4 @@
 
         document.getElementById('search_term').addEventListener('input', searchComments);
     </script>
-</body>
-
-</html>
+{% endblock %}
