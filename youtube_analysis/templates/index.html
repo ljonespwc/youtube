@@ -3,9 +3,15 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
-<div class="input-group">
-    <input type="text" id="video_id" placeholder="Enter YouTube Video ID">
-    <button onclick="processVideo()">Process Video</button>
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8 text-center">
+            <div class="input-group-custom"> <!-- renamed to avoid Bootstrap conflict -->
+                <input type="text" id="video_id" placeholder="Enter YouTube Video ID">
+                <button onclick="processVideo()">Process Video</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div class="progress-container" id="progress_container">
@@ -331,7 +337,7 @@
                 <div class="cluster-progress">
                     <div class="progress-message">
                         <div class="spinner"></div>
-                        <span>Analyzing comments and generating cluster summaries...</span>
+                        <span>Analyzing comments and generating themes...</span>
                     </div>
                 </div>
             `;
@@ -352,13 +358,13 @@
                 // Update info with results
                 clusterInfo.innerHTML = `
                 <div class="info-box">
-                    Analyzing ${data.total_comments} comments in ${data.cluster_count} clusters
+                    From ${data.total_comments} top-level comments across ${data.cluster_count} themes:
                 </div>
             `;
 
                 // Update clusters with improved visualization
                 const clustersDiv = document.getElementById('clusters_results');
-                const MIN_CLUSTER_SIZE = 5;
+                const MIN_CLUSTER_SIZE = 6;
 
                 // Filter and display only clusters with 5 or more comments
                 clustersDiv.innerHTML = data.clusters

@@ -3,9 +3,8 @@ body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     line-height: 1.6;
     color: #333;
-    max-width: 1200px;
     margin: 0 auto;
-    padding: 20px;
+    padding: 0;
     background-color: #f5f7fa;
 }
 
@@ -24,12 +23,12 @@ h2 {
 }
 
 /* Input and Button Styling */
-.input-group {
+.input-group-custom {
     margin: 20px 0;
     text-align: center;
 }
 
-input[type="text"] {
+.input-group-custom input[type="text"] {
     padding: 12px 15px;
     margin: 8px 0;
     border: 2px solid #ddd;
@@ -220,9 +219,10 @@ button:hover {
 
 /* Progress Bar Styles */
 .progress-container {
-    margin: 20px 0;
+    margin: 20px auto;
+    max-width: 800px;
+    padding: 0 20px;
     display: none;
-    /* Hidden by default */
 }
 
 .progress-bar {
@@ -240,6 +240,8 @@ button:hover {
     background-color: #3498db;
     transition: width 0.3s ease;
     position: relative;
+    display: flex;
+    align-items: center;
 }
 
 .progress-text {
@@ -250,7 +252,10 @@ button:hover {
     font-size: 14px;
     font-weight: bold;
     text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.2);
-    line-height: 24px;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
 }
 
 .processing-status {
@@ -276,8 +281,20 @@ button:hover {
     margin-bottom: 20px;
 }
 
-.search-input {
-    flex-grow: 1;
+.search-input input[type="text"] {
+    padding: 12px 15px;
+    margin: 8px 0;
+    border: 2px solid #ddd;
+    border-radius: 6px;
+    width: 300px;
+    font-size: 16px;
+    transition: border-color 0.3s ease;
+}
+
+.search-input input[type="text"]:focus {
+    border-color: #3498db;
+    outline: none;
+    box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
 }
 
 .results-config {
@@ -292,17 +309,17 @@ button:hover {
 }
 
 .results-config select {
-    padding: 8px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: white;
-    color: #333;
-    font-size: 0.9em;
+    padding: 8px 12px;
+    border: 2px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    margin-left: 10px;
 }
 
 .results-config select:focus {
     border-color: #3498db;
     outline: none;
+    box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
 }
 
 mark {
