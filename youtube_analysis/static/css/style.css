@@ -349,6 +349,16 @@ mark {
     overflow: hidden;
 }
 
+.negative-comment {
+    background-color: rgba(231, 76, 60, 0.1);
+    /* Light red */
+}
+
+.positive-comment {
+    background-color: rgba(46, 204, 113, 0.1);
+    /* Light green */
+}
+
 .bar {
     height: 100%;
     transition: width 0.5s ease;

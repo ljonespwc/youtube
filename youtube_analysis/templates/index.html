@@ -359,7 +359,7 @@
 
                 // Filter and display only clusters with 5 or more comments
                 clustersDiv.innerHTML = data.clusters
-                    .filter(cluster => cluster.size >= MIN_CLUSTER_SIZE)  // Add this line
+                    .filter(cluster => cluster.size >= MIN_CLUSTER_SIZE)
                     .map(cluster => `
                         <div class="cluster">
                             <div class="cluster-header">
@@ -369,12 +369,31 @@
                                 </div>
                             </div>
                             <div class="cluster-comments">
-                                ${cluster.comments.map(comment => `
-                                    <div class="comment">${comment}</div>
-                                `).join('')}
+                                ${cluster.comments
+                                    .sort((a, b) => {
+                                        // Helper function to get sort priority (negative: 0, positive: 1, neutral: 2)
+                                        const getPriority = (sentiment) => {
+                                            if (sentiment <= -0.1) return 0;  // Negative first
+                                            if (sentiment >= 0.1) return 1;   // Positive second
+                                            return 2;                         // Neutral last
+                                        };
+                                        return getPriority(a.sentiment) - getPriority(b.sentiment);
+                                    })
+                                    .map(comment => `
+                                        <div class="comment ${getSentimentClass(comment.sentiment)}">
+                                            ${comment.text}
+                                        </div>
+                                    `).join('')}
                             </div>
                         </div>
                     `).join('');
+
+                // Add this helper function
+                function getSentimentClass(sentiment) {
+                    if (sentiment <= -0.1) return 'negative-comment';
+                    if (sentiment >= 0.1) return 'positive-comment';
+                    return '';
+                }
 
             } catch (error) {
                 showError('clusters_results', `Error: ${error.message}`);

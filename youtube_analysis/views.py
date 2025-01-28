@@ -252,7 +252,13 @@ def get_clusters():
             {
                 'cluster': int(cluster),
                 'size': len(comments),
-                'comments': comments,
+                'comments': [
+                    {
+                        'text': comment,
+                        'sentiment': Comment.query.filter_by(video_id=video_id, text=comment).first().sentiment_score
+                    } 
+                    for comment in comments
+                ],
                 'summary': summaries.get(cluster, "Miscellaneous Comments")
             }
             for cluster, comments in groups.items()
