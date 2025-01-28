@@ -72,6 +72,7 @@ def process_video():
         comments_to_process = []
 
         # Collect unique comments
+        existing_comment_ids = set(c.comment_id for c in Comment.query.filter_by(video_id=video_id).all())
         for thread in threads:
             for item in thread.items:
                 comment_data = {
@@ -79,7 +80,7 @@ def process_video():
                     'author': item.snippet.topLevelComment.snippet.authorDisplayName,
                     'text': item.snippet.topLevelComment.snippet.textDisplay
                 }
-                if not Comment.query.get(comment_data['id']):
+                if comment_data['id'] not in existing_comment_ids:
                     comments_to_process.append(comment_data)
 
         if not comments_to_process:
@@ -96,54 +97,51 @@ def process_video():
         if embeddings is None:
             return jsonify({'error': 'Failed to generate embeddings'}), 500
 
-        # Create comment records
-        for comment_data, embedding in zip(comments_to_process, embeddings):
+        # Process in smaller batches for database operations
+        db_batch_size = 50
+        for i in range(0, len(comments_to_process), db_batch_size):
+            batch = comments_to_process[i:i + db_batch_size]
+            batch_embeddings = embeddings[i:i + db_batch_size]
+            
             try:
-                if embedding is not None:
-                    # Get both sentiment and toxicity
-                    sentiment_score, is_toxic = sentiment_service.analyze_comment(
-                        comment_data['text'],
-                        embedding=embedding
-                    )
-                    
-                    comment = Comment(
-                        comment_id=comment_data['id'],
-                        video_id=video_id,
-                        author=comment_data['author'],
-                        text=comment_data['text'],
-                        embedding=embedding,
-                        sentiment_score=sentiment_score,
-                        is_toxic=is_toxic  # Add this
-                    )
-                    db.session.add(comment)
-                    processed_comments += 1
-                else:
-                    failed_embeddings += 1
-
-                # Commit every 50 comments
-                if processed_comments > 0 and processed_comments % 50 == 0:
-                    db.session.commit()
-                    print(f"Processed {processed_comments} comments with sentiment")
-
+                for comment_data, embedding in zip(batch, batch_embeddings):
+                    # Double check if comment exists right before insertion
+                    if Comment.query.get(comment_data['id']) is None and embedding is not None:
+                        sentiment_score, is_toxic = sentiment_service.analyze_comment(
+                            comment_data['text'],
+                            embedding=embedding
+                        )
+                        
+                        comment = Comment(
+                            comment_id=comment_data['id'],
+                            video_id=video_id,
+                            author=comment_data['author'],
+                            text=comment_data['text'],
+                            embedding=embedding,
+                            sentiment_score=sentiment_score,
+                            is_toxic=is_toxic
+                        )
+                        db.session.add(comment)
+                        processed_comments += 1
+                    else:
+                        failed_embeddings += 1
+                
+                db.session.commit()
+                print(f"Processed {processed_comments} comments with sentiment")
+                
             except Exception as e:
-                print(f"Error processing comment {comment_data['id']}: {e}")
-                failed_embeddings += 1
+                print(f"Error in batch {i//db_batch_size + 1}: {e}")
+                db.session.rollback()
                 continue
 
-        # Final commit
-        try:
-            db.session.commit()
-            print(f"Processed final batch: {processed_comments % 50} comments")
-        except Exception as e:
-            db.session.rollback()
-            return jsonify({'error': f'Failed to save comments: {str(e)}'}), 500
-
-        # Calculate sentiment summary for response
-        total_comments = len([c for c in Comment.query.filter_by(video_id=video_id).all()])
-        positive_comments = len([c for c in Comment.query.filter_by(video_id=video_id).all() 
-                               if c.sentiment_category == 'positive'])
-        negative_comments = len([c for c in Comment.query.filter_by(video_id=video_id).all() 
-                               if c.sentiment_category == 'negative'])
+        # Calculate sentiment summary
+        comments = Comment.query.filter_by(video_id=video_id).all()
+        total_comments = len(comments)
+        sentiment_counts = {
+            'positive': len([c for c in comments if c.sentiment_category == 'positive']),
+            'negative': len([c for c in comments if c.sentiment_category == 'negative']),
+            'neutral': len([c for c in comments if c.sentiment_category == 'neutral'])
+        }
 
         return jsonify({
             'status': 'success',
@@ -153,9 +151,9 @@ def process_video():
             'total_comments': len(comments_to_process),
             'sentiment_summary': {
                 'total': total_comments,
-                'positive': positive_comments,
-                'negative': negative_comments,
-                'neutral': total_comments - positive_comments - negative_comments
+                'positive': sentiment_counts['positive'],
+                'negative': sentiment_counts['negative'],
+                'neutral': sentiment_counts['neutral']
             }
         })
 
