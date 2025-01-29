@@ -1,4 +1,6 @@
-/* Modern, clean styling */
+/*******************************
+ * Base Styles
+ *******************************/
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     line-height: 1.6;
@@ -22,10 +24,9 @@ h2 {
     border-bottom: 2px solid #eee;
 }
 
-.alert {
-    animation: fadeOut 0.5s ease-in-out 4.5s forwards;
-}
-
+/*******************************
+ * Animations
+ *******************************/
 @keyframes fadeOut {
     0% {
         opacity: 1;
@@ -37,13 +38,47 @@ h2 {
     }
 }
 
-/* Input and Button Styling */
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/*******************************
+ * Layout & Containers
+ *******************************/
+.progress-container {
+    margin: 20px auto;
+    max-width: 800px;
+    padding: 0 20px;
+    display: none;
+}
+
+.info-box {
+    background: #fff;
+    padding: 15px;
+    margin: 20px 0;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 1.1em;
+    color: #2c3e50;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+/*******************************
+ * Forms & Input Controls
+ *******************************/
 .input-group-custom {
     margin: 20px 0;
     text-align: center;
 }
 
-.input-group-custom input[type="text"] {
+.input-group-custom input[type="text"],
+.search-input input[type="text"] {
     padding: 12px 15px;
     margin: 8px 0;
     border: 2px solid #ddd;
@@ -75,7 +110,54 @@ button:hover {
     background-color: #2980b9;
 }
 
-/* YouTube Player */
+/*******************************
+ * Progress & Loading Indicators
+ *******************************/
+.progress-bar {
+    width: 100%;
+    background-color: #f0f0f0;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 24px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+    background-color: #3498db;
+    transition: width 0.3s ease;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.progress-text {
+    position: absolute;
+    width: 100%;
+    text-align: center;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.2);
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+}
+
+.spinner {
+    width: 20px;
+    height: 20px;
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #3498db;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+/*******************************
+ * YouTube Player
+ *******************************/
 #youtube_player {
     margin: 30px 0;
     text-align: center;
@@ -86,37 +168,22 @@ button:hover {
     border-radius: 8px;
 }
 
-/* Search Results */
-.search-result {
+/*******************************
+ * Clusters
+ *******************************/
+.cluster {
     background: white;
-    padding: 15px;
-    margin: 15px 0;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.score {
-    color: #7f8c8d;
-    font-size: 0.9em;
-    margin-top: 5px;
-}
-
-/* Clusters */
-.info-box {
-    background: #fff;
-    padding: 15px;
     margin: 20px 0;
     border-radius: 8px;
-    text-align: center;
-    font-size: 1.1em;
-    color: #2c3e50;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    border: 1px solid #eee;
+    transition: transform 0.2s ease;
 }
 
-.snapshot-time {
-    font-size: 0.9em;
-    color: #666;
-    margin-top: 5px;
+.cluster:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
 .cluster-header {
@@ -156,21 +223,6 @@ button:hover {
     font-weight: 500;
 }
 
-.cluster {
-    background: white;
-    margin: 20px 0;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    overflow: hidden;
-    border: 1px solid #eee;
-    transition: transform 0.2s ease;
-}
-
-.cluster:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
 .cluster-comments {
     max-height: 300px;
     overflow-y: auto;
@@ -187,33 +239,9 @@ button:hover {
     border: 1px solid #e9ecef;
 }
 
-.progress-message {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 15px;
-    color: #2c3e50;
-}
-
-.spinner {
-    width: 20px;
-    height: 20px;
-    border: 3px solid #f3f3f3;
-    border-top: 3px solid #3498db;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    0% {
-        transform: rotate(0deg);
-    }
-
-    100% {
-        transform: rotate(360deg);
-    }
-}
-
+/*******************************
+ * Comments
+ *******************************/
 .comment {
     padding: 12px 15px;
     border-bottom: 1px solid #eee;
@@ -226,73 +254,30 @@ button:hover {
     border-bottom: none;
 }
 
-/* Loading and Error States */
-.loading {
-    padding: 20px;
-    text-align: center;
-    color: #7f8c8d;
+.negative-comment {
+    background-color: rgba(231, 76, 60, 0.1);
 }
 
-.error {
-    padding: 15px;
-    color: #e74c3c;
-    background: #fde8e7;
-    border-radius: 8px;
-    margin: 15px 0;
+.positive-comment {
+    background-color: rgba(46, 204, 113, 0.1);
 }
 
-/* Disabled State */
-.disabled {
-    opacity: 0.5;
-    pointer-events: none;
-}
-
-/* Progress Bar Styles */
-.progress-container {
-    margin: 20px auto;
-    max-width: 800px;
-    padding: 0 20px;
-    display: none;
-}
-
-.progress-bar {
-    width: 100%;
-    background-color: #f0f0f0;
-    border-radius: 8px;
-    overflow: hidden;
-    height: 24px;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.progress-fill {
-    width: 0%;
-    height: 100%;
-    background-color: #3498db;
-    transition: width 0.3s ease;
-    position: relative;
+/*******************************
+ * Search
+ *******************************/
+.search-controls {
     display: flex;
+    gap: 20px;
     align-items: center;
+    margin-bottom: 20px;
 }
 
-.progress-text {
-    position: absolute;
-    width: 100%;
-    text-align: center;
-    color: white;
-    font-size: 14px;
-    font-weight: bold;
-    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.2);
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 1;
-}
-
-.processing-status {
-    text-align: center;
-    color: #666;
-    margin-top: 10px;
-    font-size: 0.9em;
+.search-result {
+    background: white;
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .search-summary {
@@ -302,29 +287,6 @@ button:hover {
     border-radius: 4px;
     color: #666;
     font-size: 0.9em;
-}
-
-.search-controls {
-    display: flex;
-    gap: 20px;
-    align-items: center;
-    margin-bottom: 20px;
-}
-
-.search-input input[type="text"] {
-    padding: 12px 15px;
-    margin: 8px 0;
-    border: 2px solid #ddd;
-    border-radius: 6px;
-    width: 300px;
-    font-size: 16px;
-    transition: border-color 0.3s ease;
-}
-
-.search-input input[type="text"]:focus {
-    border-color: #3498db;
-    outline: none;
-    box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
 }
 
 .results-config {
@@ -363,6 +325,9 @@ mark {
     background-color: rgba(255, 255, 0, 0.6);
 }
 
+/*******************************
+ * Sentiment Analysis
+ *******************************/
 .sentiment-summary {
     background: white;
     padding: 20px;
@@ -396,16 +361,6 @@ mark {
     overflow: hidden;
 }
 
-.negative-comment {
-    background-color: rgba(231, 76, 60, 0.1);
-    /* Light red */
-}
-
-.positive-comment {
-    background-color: rgba(46, 204, 113, 0.1);
-    /* Light green */
-}
-
 .bar {
     height: 100%;
     transition: width 0.5s ease;
@@ -425,15 +380,54 @@ mark {
 
 .bar.toxic {
     background: #9b59b6;
-    /* Purple for toxic */
 }
 
-/* Optional: Add hover effect for toxic bar */
 .sentiment-bar-container:hover .bar.toxic {
     background: #8e44ad;
 }
 
-/* Scrollbar Styling */
+/*******************************
+ * Status & Messaging
+ *******************************/
+.alert {
+    animation: fadeOut 0.5s ease-in-out 4.5s forwards;
+}
+
+.loading {
+    padding: 20px;
+    text-align: center;
+    color: #7f8c8d;
+}
+
+.error {
+    padding: 15px;
+    color: #e74c3c;
+    background: #fde8e7;
+    border-radius: 8px;
+    margin: 15px 0;
+}
+
+.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.processing-status {
+    text-align: center;
+    color: #666;
+    margin-top: 10px;
+    font-size: 0.9em;
+}
+
+.snapshot-time {
+    font-size: 0.9em;
+    color: #666;
+    margin-top: 5px;
+}
+
+/*******************************
+ * Scrollbar Styling
+ *******************************/
 ::-webkit-scrollbar {
     width: 8px;
 }
