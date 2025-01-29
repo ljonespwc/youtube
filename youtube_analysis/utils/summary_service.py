@@ -13,11 +13,47 @@ class SummaryService:
         self.retry_delay = 1
         self.MIN_CLUSTER_SIZE = 5
         self.DEFAULT_SUMMARY = "Small Comment Group"
+        self.DEFAULT_DESCRIPTION = "Miscellaneous comments"
         
         # System prompt as class constant
         self.SYSTEM_PROMPT = """You are a skilled analyst who creates precise, compelling cluster labels.
         Your labels are always 3-5 words, capture the essence of the discussion, and use active language.
         You focus on the main theme, sentiment, and any consensus among comments."""
+        
+        self.DESCRIPTION_PROMPT = """You are a skilled analyst who explains comment themes.
+        Provide a single, clear sentence that explains the main discussion points and sentiment."""
+
+    def create_description(self, comments: List[str], cluster_size: int) -> str:
+        """Generate a one-sentence description for a cluster."""
+        if cluster_size <= self.MIN_CLUSTER_SIZE:
+            return self.DEFAULT_DESCRIPTION
+            
+        prompt = f"""Analyze these representative comments and explain their theme in one clear sentence:
+
+        Comments to analyze:
+        {chr(10).join('• ' + comment for comment in comments)}
+        
+        One-sentence description:"""
+
+        for attempt in range(self.max_retries):
+            try:
+                response = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=[
+                        {"role": "system", "content": self.DESCRIPTION_PROMPT},
+                        {"role": "user", "content": prompt}
+                    ],
+                    max_tokens=100,
+                    temperature=0.4
+                )
+                
+                description = response.choices[0].message.content.strip()
+                return description
+
+            except Exception as e:
+                if attempt == self.max_retries - 1:
+                    return self.DEFAULT_DESCRIPTION
+                time.sleep(self.retry_delay * (attempt + 1))
 
     def _calculate_sample_size(self, cluster_size: int) -> int:
         """
@@ -95,9 +131,9 @@ class SummaryService:
                     return self.DEFAULT_SUMMARY
                 time.sleep(self.retry_delay * (attempt + 1))
 
-    def summarize_clusters(self, clusters: Dict[int, Dict]) -> Dict[int, str]:
-        """Generate summaries for multiple clusters."""
-        summaries = {}
+    def summarize_clusters(self, clusters: Dict[int, Dict]) -> Dict[int, Dict[str, str]]:
+        """Generate summaries and descriptions for multiple clusters."""
+        results = {}
         
         for cluster_num, cluster_data in clusters.items():
             comments = cluster_data['comments']
@@ -105,7 +141,10 @@ class SummaryService:
             
             # Skip small clusters
             if total_size <= self.MIN_CLUSTER_SIZE:
-                summaries[cluster_num] = self.DEFAULT_SUMMARY
+                results[cluster_num] = {
+                    'summary': self.DEFAULT_SUMMARY,
+                    'description': self.DEFAULT_DESCRIPTION
+                }
                 continue
                 
             # Calculate appropriate sample size
@@ -113,9 +152,14 @@ class SummaryService:
             sample_comments = random.sample(comments, sample_size)
             
             summary = self.create_summary(sample_comments, total_size)
-            summaries[cluster_num] = summary
+            description = self.create_description(sample_comments, total_size)
+            
+            results[cluster_num] = {
+                'summary': summary,
+                'description': description
+            }
             
             # Rate limiting
             time.sleep(0.5)
             
-        return summaries
+        return results

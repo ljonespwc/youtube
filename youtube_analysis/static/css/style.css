@@ -117,6 +117,15 @@ button:hover {
     font-weight: 600;
 }
 
+.cluster-description {
+    padding: 10px 20px;
+    color: #666;
+    font-style: italic;
+    background: #f8f9fa;
+    border-bottom: 1px solid #eee;
+    line-height: 1.4;
+}
+
 .cluster-size {
     background: #e9ecef;
     padding: 4px 10px;

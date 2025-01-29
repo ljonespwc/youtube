@@ -312,10 +312,6 @@ def get_clusters():
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
-        video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
-        if not video:
-            return jsonify({'error': 'Video not found or unauthorized'}), 404
-        
         comments = Comment.query.filter_by(video_id=video_id).all()
         if not comments:
             return jsonify({'error': 'No comments found'}), 404
@@ -330,7 +326,6 @@ def get_clusters():
         embeddings_array = np.array(embeddings)
         groups, _ = compute_clusters(embeddings_array, all_comments, n_clusters)
         
-        # Prepare cluster data
         cluster_data = {
             cluster: {
                 'comments': comments,
@@ -352,7 +347,8 @@ def get_clusters():
                     } 
                     for comment in comments
                 ],
-                'summary': summaries.get(cluster, "Miscellaneous Comments")
+                'summary': summaries.get(cluster, {}).get('summary', "Miscellaneous Comments"),
+                'description': summaries.get(cluster, {}).get('description', "")
             }
             for cluster, comments in groups.items()
         ]
