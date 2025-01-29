@@ -1,0 +1,261 @@
+/*******************************
+ * Landing Page - Hero Section
+ *******************************/
+.hero-section {
+    min-height: 50vh;
+    /* Changed from 100vh */
+    background: linear-gradient(135deg, #3498db, #9b59b6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 2rem;
+    /* Adjusted padding */
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-section::before {
+    content: '';
+    position: absolute;
+    width: 150%;
+    height: 150%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 60%);
+    animation: pulse 15s infinite;
+}
+
+.hero-content {
+    max-width: 1200px;
+    text-align: center;
+    color: white;
+    position: relative;
+    z-index: 1;
+}
+
+.hero-title {
+    font-size: 3.5rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    line-height: 1.2;
+    color: white;
+    /* Explicitly set color */
+}
+
+.hero-subtitle {
+    font-size: 1.8rem;
+    font-weight: 500;
+    margin-bottom: 3rem;
+    opacity: 0.9;
+    border: none;
+    color: white;
+    /* Explicitly set color */
+}
+
+/*******************************
+ * Landing Page - Sign In Card
+ *******************************/
+.sign-in-card {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 400px;
+    margin: 2rem auto;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(8px);
+    color: #333;
+    /* Added explicit text color */
+}
+
+.welcome-text {
+    font-size: 1.8rem;
+    color: #2c3e50;
+    margin-bottom: 1rem;
+}
+
+.sign-in-button {
+    background: #3498db;
+    border: none;
+    padding: 1rem 2rem;
+    font-size: 1.1rem;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.sign-in-card p {
+    color: #666;
+    /* Added explicit color for paragraph text */
+}
+
+.sign-in-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+}
+
+/*******************************
+ * Landing Page - Features Grid
+ *******************************/
+.features-section {
+    padding: 6rem 2rem;
+    background: #fff;
+}
+
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.feature-card {
+    padding: 2rem;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    transition: transform 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+}
+
+.feature-icon {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+
+.feature-card h3 {
+    color: #2c3e50;
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+}
+
+.feature-card p {
+    color: #666;
+    line-height: 1.6;
+}
+
+/*******************************
+ * Landing Page - Demo Section
+ *******************************/
+.demo-section {
+    padding: 6rem 2rem;
+    background: #f8fafc;
+}
+
+.demo-content {
+    display: flex;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto 6rem;
+    gap: 4rem;
+}
+
+.demo-content.reverse {
+    flex-direction: row-reverse;
+}
+
+.demo-text {
+    flex: 1;
+}
+
+.demo-text h3 {
+    color: #2c3e50;
+    font-size: 2rem;
+    margin-bottom: 1rem;
+}
+
+.demo-text p {
+    color: #666;
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.demo-image {
+    flex: 1;
+}
+
+.browser-mockup {
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    padding: 2rem;
+    position: relative;
+}
+
+/*******************************
+ * Landing Page - CTA Section
+ *******************************/
+.cta-section {
+    padding: 6rem 2rem;
+    background: linear-gradient(135deg, #3498db, #9b59b6);
+    color: white;
+    text-align: center;
+}
+
+.cta-content {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.cta-content h3 {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+
+.cta-content p {
+    font-size: 1.2rem;
+    margin-bottom: 2rem;
+    opacity: 0.9;
+}
+
+/*******************************
+ * Animations
+ *******************************/
+@keyframes pulse {
+    0% {
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+    50% {
+        transform: translate(-50%, -50%) scale(1.05);
+    }
+
+    100% {
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+/*******************************
+ * Responsive Design
+ *******************************/
+@media (max-width: 768px) {
+    .hero-title {
+        font-size: 2.5rem;
+    }
+
+    .hero-subtitle {
+        font-size: 1.2rem;
+    }
+
+    .demo-content {
+        flex-direction: column;
+        gap: 2rem;
+    }
+
+    .demo-content.reverse {
+        flex-direction: column;
+    }
+
+    .feature-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .hero-title {
+        font-size: 2rem;
+    }
+
+    .sign-in-card {
+        padding: 1.5rem;
+    }
+}

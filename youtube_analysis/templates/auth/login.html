@@ -1,22 +1,125 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
 
-{% block title %}Login{% endblock %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Comment Explorer - AI-Powered Comment Analysis</title>
 
-{% block content %}
-<div class="container">
-    <div class="row justify-content-center mt-5">
-        <div class="col-md-6 col-lg-4">
-            <div class="card shadow">
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Landing Page Specific CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+    
+    <!-- Main App CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <!-- Animation Library -->
+    <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
+</head>
+
+<body>
+    <div class="hero-section">
+        <div class="hero-content">
+            <h1 class="hero-title">YouTube Comments: Blessing or Curse?</h1>
+            <h2 class="hero-subtitle">Transform your love-hate relationship with them into pure bliss.</h2>
+
+            <div class="sign-in-card">
                 <div class="card-body text-center">
-                    <h2 class="card-title mb-4">Hi! 👋</h2>
-                    <p class="card-text mb-4">Sign in to access all the YouTube goodies.</p>
-
-                    <a href="{{ url_for('auth.google_login') }}" class="btn btn-primary btn-lg w-100">
+                    <h3 class="welcome-text">Hi! 👋</h3>
+                    <p class="card-text">Sign in to access all the bliss of having your comments automatically analyzed.
+                    </p>
+                    <a href="{{ url_for('auth.google_login') }}" class="btn btn-primary btn-lg sign-in-button">
                         Sign in with Google
                     </a>
                 </div>
             </div>
         </div>
     </div>
-</div>
-{% endblock %}
+
+    <div class="features-section">
+        <div class="feature-grid">
+            <div class="feature-card" data-aos="fade-up">
+                <div class="feature-icon">🎯</div>
+                <h3>Smart Clustering</h3>
+                <p>Automatically group similar comments together to identify key themes and discussions</p>
+            </div>
+
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="100">
+                <div class="feature-icon">❤️</div>
+                <h3>Sentiment Analysis</h3>
+                <p>Understand the emotional tone of comments with advanced AI analysis</p>
+            </div>
+
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="200">
+                <div class="feature-icon">🔍</div>
+                <h3>Semantic Search</h3>
+                <p>Find relevant comments using natural language, not just keywords</p>
+            </div>
+
+            <div class="feature-card" data-aos="fade-up" data-aos-delay="300">
+                <div class="feature-icon">📊</div>
+                <h3>Visual Reports</h3>
+                <p>Generate beautiful PDF reports with just one click</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="demo-section">
+        <div class="demo-content">
+            <div class="demo-text" data-aos="fade-right">
+                <h3>Discover Comment Patterns</h3>
+                <p>See how AI organizes your comments into meaningful clusters, revealing patterns and trends you might
+                    have missed.</p>
+            </div>
+            <div class="demo-image" data-aos="fade-left">
+                <div class="browser-mockup">
+                    <div class="cluster-demo"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="demo-content reverse">
+            <div class="demo-text" data-aos="fade-left">
+                <h3>Track Sentiment Trends</h3>
+                <p>Visualize the emotional landscape of your comments with beautiful, interactive charts.</p>
+            </div>
+            <div class="demo-image" data-aos="fade-right">
+                <div class="browser-mockup">
+                    <div class="sentiment-demo"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cta-section">
+        <div class="cta-content" data-aos="fade-up">
+            <h3>Ready to Transform Your YouTube Comments?</h3>
+            <p>Join creators who are making sense of their community engagement.</p>
+            <a href="{{ url_for('auth.google_login') }}" class="btn btn-primary btn-lg">
+                Get Started Now
+            </a>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/aos@next/dist/aos.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            AOS.init({
+                duration: 800,
+                offset: 100,
+                once: true
+            });
+        });
+    </script>
+</body>
+
+</html>
