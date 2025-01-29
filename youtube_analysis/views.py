@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, jsonify, Response, current_app, send_file
 from flask_login import login_required, current_user
-from .models import db, Video, Comment
+from .models import db, Video, Comment, VideoSnapshot, CommentCluster
 from .utils.youtube_service import get_all_comment_threads
 from .utils.summary_service import SummaryService
 from .utils.sentiment_service import SentimentService
@@ -16,6 +16,7 @@ from io import BytesIO
 import json
 import os
 import time
+import uuid
 
 bp = Blueprint('main', __name__, template_folder='templates')
 
@@ -75,12 +76,23 @@ def process_video():
                 user_id=current_user.id
             )
             db.session.add(video)
+            
+            # Create snapshot record
+            snapshot = VideoSnapshot(
+                id=str(uuid.uuid4()),
+                video_id=video_id,
+                user_id=current_user.id,
+                total_comments=min(comment_count, current_app.config['MAX_COMMENTS_TO_PROCESS']),
+                processed_comments=0
+            )
+            db.session.add(snapshot)
             db.session.commit()
 
             # Return success to start batch processing
             return jsonify({
                 'status': 'initiated',
                 'video_id': video_id,
+                'snapshot_id': snapshot.id,  # Add snapshot ID to response
                 'total_comments': comment_count,
                 'will_be_capped': comment_count > current_app.config['MAX_COMMENTS_TO_PROCESS']
             })
@@ -97,12 +109,22 @@ def process_video():
 @login_required
 def process_batch(video_id):
     try:
+        # Get video and snapshot
         video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
         if not video:
             return jsonify({'error': 'Video not found'}), 404
 
+        # Get the latest snapshot for this video
+        snapshot = VideoSnapshot.query.filter_by(
+            video_id=video_id,
+            user_id=current_user.id
+        ).order_by(VideoSnapshot.created_at.desc()).first()
+        
+        if not snapshot:
+            return jsonify({'error': 'No snapshot found'}), 404
+
         # Get current progress
-        processed_count = Comment.query.filter_by(video_id=video_id).count()
+        processed_count = snapshot.processed_comments or 0
 
         # Get comments if not already fetched
         try:
@@ -137,6 +159,7 @@ def process_batch(video_id):
         # Collect next batch of unprocessed comments
         comments_to_process = []
         existing_comment_ids = set(c.comment_id for c in Comment.query.filter_by(video_id=video_id).all())
+        batch_comment_ids = set()  # Track IDs within this batch
         
         comments_checked = 0
         remaining_to_process = min(
@@ -154,15 +177,18 @@ def process_batch(video_id):
                 if comments_checked <= processed_count:
                     continue
                     
-                comment_data = {
-                    'id': item.snippet.topLevelComment.id,
-                    'author': item.snippet.topLevelComment.snippet.authorDisplayName,
-                    'text': item.snippet.topLevelComment.snippet.textDisplay
-                }
-                
-                # Only add if not already processed and has text
-                if comment_data['id'] not in existing_comment_ids and comment_data['text'].strip():
-                    comments_to_process.append(comment_data)
+                comment_id = item.snippet.topLevelComment.id
+                # Only process if not in existing comments and not already in this batch
+                if (comment_id not in existing_comment_ids and 
+                    comment_id not in batch_comment_ids and 
+                    item.snippet.topLevelComment.snippet.textDisplay.strip()):
+                    
+                    batch_comment_ids.add(comment_id)  # Track this ID
+                    comments_to_process.append({
+                        'id': comment_id,
+                        'author': item.snippet.topLevelComment.snippet.authorDisplayName,
+                        'text': item.snippet.topLevelComment.snippet.textDisplay
+                    })
                     if len(comments_to_process) >= remaining_to_process:
                         break
                 
@@ -205,9 +231,15 @@ def process_batch(video_id):
                     is_toxic=is_toxic
                 )
                 db.session.add(comment)
+                
+                # Associate comment with snapshot
+                snapshot.snapshot_comments.append(comment)
                 processed_in_batch += 1
         
+        # Update snapshot processed count
+        snapshot.processed_comments = processed_count + processed_in_batch
         db.session.commit()
+        
         print(f"Successfully processed {processed_in_batch} comments in this batch")
         
         total_processed = processed_count + processed_in_batch
@@ -223,13 +255,15 @@ def process_batch(video_id):
                 'status': 'completed',
                 'processed': total_processed,
                 'total': capped_total,
-                'message': message
+                'message': message,
+                'snapshot_id': snapshot.id  # Include snapshot ID in response
             })
         
         return jsonify({
             'status': 'in_progress',
             'processed': total_processed,
-            'total': capped_total
+            'total': capped_total,
+            'snapshot_id': snapshot.id  # Include snapshot ID in response
         })
 
     except Exception as e:
@@ -312,7 +346,52 @@ def get_clusters():
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
-        comments = Comment.query.filter_by(video_id=video_id).all()
+        # Get the latest snapshot for this video
+        snapshot = VideoSnapshot.query.filter_by(
+            video_id=video_id,
+            user_id=current_user.id
+        ).order_by(VideoSnapshot.created_at.desc()).first()
+        
+        if not snapshot:
+            return jsonify({'error': 'No snapshot found'}), 404
+
+        # Check for existing clusters
+        existing_clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id).order_by(CommentCluster.size.desc()).all()
+        
+        if existing_clusters:
+            # Return existing clusters without regenerating
+            clusters_list = [
+                {
+                    'cluster': idx,
+                    'size': cluster.size,
+                    'comments': [
+                        {
+                            'text': comment.text,
+                            'sentiment': comment.sentiment_score
+                        } 
+                        for comment in snapshot.snapshot_comments
+                        if comment.comment_id in cluster.comment_ids
+                    ],
+                    'summary': cluster.summary,
+                    'description': cluster.description
+                }
+                for idx, cluster in enumerate(existing_clusters)
+            ]
+            
+            return jsonify({
+                'clusters': clusters_list,
+                'cluster_count': len(existing_clusters),
+                'total_comments': snapshot.processed_comments,
+                'snapshot_id': snapshot.id,
+                'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p')
+            })
+
+        # Clear existing clusters for this snapshot
+        CommentCluster.query.filter_by(snapshot_id=snapshot.id).delete()
+        db.session.commit()
+
+        # Get comments from the snapshot
+        comments = snapshot.snapshot_comments.all()
         if not comments:
             return jsonify({'error': 'No comments found'}), 404
             
@@ -336,21 +415,44 @@ def get_clusters():
         
         summaries = summary_service.summarize_clusters(cluster_data)
         
+        # Store clusters in database
+        stored_clusters = []
+        for cluster_num, comments in groups.items():
+            # Get comment IDs for this cluster
+            cluster_comment_ids = [
+                c.comment_id for c in snapshot.snapshot_comments
+                if c.text in comments
+            ]
+            
+            cluster = CommentCluster(
+                id=str(uuid.uuid4()),
+                snapshot_id=snapshot.id,
+                summary=summaries.get(cluster_num, {}).get('summary', "Miscellaneous Comments"),
+                description=summaries.get(cluster_num, {}).get('description', ""),
+                size=len(comments),
+                comment_ids=cluster_comment_ids
+            )
+            db.session.add(cluster)
+            stored_clusters.append(cluster)
+        
+        db.session.commit()
+        
+        # Build response using stored clusters
         clusters_list = [
             {
-                'cluster': int(cluster),
-                'size': len(comments),
+                'cluster': idx,
+                'size': cluster.size,
                 'comments': [
                     {
                         'text': comment,
                         'sentiment': Comment.query.filter_by(video_id=video_id, text=comment).first().sentiment_score
                     } 
-                    for comment in comments
+                    for comment in groups[idx]
                 ],
-                'summary': summaries.get(cluster, {}).get('summary', "Miscellaneous Comments"),
-                'description': summaries.get(cluster, {}).get('description', "")
+                'summary': cluster.summary,
+                'description': cluster.description
             }
-            for cluster, comments in groups.items()
+            for idx, cluster in enumerate(stored_clusters)
         ]
         
         clusters_list.sort(key=lambda x: x['size'], reverse=True)
@@ -358,11 +460,14 @@ def get_clusters():
         return jsonify({
             'clusters': clusters_list,
             'cluster_count': n_clusters,
-            'total_comments': len(comments)
+            'total_comments': snapshot.processed_comments,  # Changed from len(comments)
+            'snapshot_id': snapshot.id,
+            'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p')  # Added timestamp
         })
         
     except Exception as e:
         print(f"Clustering error: {e}")
+        db.session.rollback()
         return jsonify({'error': str(e)}), 500
     
 @bp.route('/process_progress/<video_id>')

@@ -438,7 +438,8 @@
                 // Update info with results
                 clusterInfo.innerHTML = `
                 <div class="info-box">
-                    From ${data.total_comments} top-level comments across ${data.cluster_count} themes:
+                    From ${data.total_comments.toLocaleString()} top-level comments across ${data.cluster_count} themes
+                    <div class="snapshot-time">Processed on ${data.snapshot_created}</div>
                 </div>
             `;
 

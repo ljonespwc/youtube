@@ -44,3 +44,34 @@ class Comment(db.Model):
         if self.sentiment_score <= -0.1:  # Adjust these thresholds
             return 'negative'
         return 'neutral'
+
+class VideoSnapshot(db.Model):
+    __tablename__ = 'video_snapshots'
+    id = db.Column(db.String(255), primary_key=True)
+    video_id = db.Column(db.String(20), db.ForeignKey('videos.video_id'))
+    user_id = db.Column(db.String(255), db.ForeignKey('users.id'))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    total_comments = db.Column(db.Integer)
+    processed_comments = db.Column(db.Integer)
+    
+    # Relationships
+    video = db.relationship('Video', backref='snapshots', lazy=True)
+    user = db.relationship('User', backref='snapshots', lazy=True)
+    clusters = db.relationship('CommentCluster', backref='snapshot', lazy=True)
+    snapshot_comments = db.relationship('Comment', secondary='snapshot_comments', lazy='dynamic')
+
+class CommentCluster(db.Model):
+    __tablename__ = 'comment_clusters'
+    id = db.Column(db.String(255), primary_key=True)
+    snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
+    summary = db.Column(db.String(200))
+    description = db.Column(db.Text)
+    size = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    comment_ids = db.Column(ARRAY(db.String))
+
+# Association table for snapshot-comment relationship
+snapshot_comments = db.Table('snapshot_comments',
+    db.Column('snapshot_id', db.String(255), db.ForeignKey('video_snapshots.id'), primary_key=True),
+    db.Column('comment_id', db.String(50), db.ForeignKey('comments.comment_id'), primary_key=True)
+)

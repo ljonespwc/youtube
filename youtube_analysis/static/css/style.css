@@ -22,6 +22,21 @@ h2 {
     border-bottom: 2px solid #eee;
 }
 
+.alert {
+    animation: fadeOut 0.5s ease-in-out 4.5s forwards;
+}
+
+@keyframes fadeOut {
+    0% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        display: none;
+    }
+}
+
 /* Input and Button Styling */
 .input-group-custom {
     margin: 20px 0;
@@ -96,6 +111,12 @@ button:hover {
     font-size: 1.1em;
     color: #2c3e50;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.snapshot-time {
+    font-size: 0.9em;
+    color: #666;
+    margin-top: 5px;
 }
 
 .cluster-header {
