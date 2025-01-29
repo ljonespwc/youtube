@@ -226,14 +226,25 @@
                     const errorDiv = document.createElement('div');
                     errorDiv.className = 'alert alert-danger alert-dismissible fade show';
                     errorDiv.innerHTML = `
-                    ${initData.error}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                `;
+                        ${initData.error}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    `;
                     document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
 
                     // Hide progress bar if showing
                     document.getElementById('progress_container').style.display = 'none';
                     return;
+                }
+
+                // Show warning if video will be capped
+                if (initData.will_be_capped) {
+                    const warningDiv = document.createElement('div');
+                    warningDiv.className = 'alert alert-warning alert-dismissible fade show';
+                    warningDiv.innerHTML = `
+                        This video has ${initData.total_comments.toLocaleString()} comments. Processing will be capped at 1,000 comments.
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    `;
+                    document.querySelector('.container').insertBefore(warningDiv, document.querySelector('.input-group'));
                 }
 
                 // Start batch processing
@@ -258,23 +269,32 @@
                     if (batchData.status === 'completed') {
                         processing = false;
 
+                        // Show completion message if provided
+                        if (batchData.message) {
+                            const messageDiv = document.createElement('div');
+                            messageDiv.className = 'alert alert-info alert-dismissible fade show';
+                            messageDiv.innerHTML = `
+                                ${batchData.message}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            `;
+                            document.querySelector('.container').insertBefore(messageDiv, document.querySelector('.input-group'));
+                        }
+
                         // Clear previous results
                         document.getElementById('search_results').innerHTML = '';
                         document.getElementById('clusters_results').innerHTML = '';
 
-                        // Enable search and clustering sections
+                        // Enable all sections including PDF download
                         document.querySelector('.search-section').classList.remove('disabled');
                         document.querySelector('.cluster-section').classList.remove('disabled');
+                        document.querySelector('.sentiment-section').classList.remove('disabled');
+                        document.querySelector('.pdf-download-section').classList.remove('disabled');
+                        document.getElementById('downloadPdfBtn').disabled = false;
 
                         // Automatically trigger clustering
                         await getClusters();
 
-                        // Enable PDF button
-                        document.querySelector('.pdf-download-section').classList.remove('disabled');
-                        document.getElementById('downloadPdfBtn').disabled = false;
-
                         // After successful video processing
-                        document.querySelector('.sentiment-section').classList.remove('disabled');
                         await updateSentimentSummary();
                     }
 

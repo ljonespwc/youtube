@@ -3,9 +3,17 @@ from typing import List, Optional
 import os
 from time import sleep
 
-def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_retries: int = 3, print_progress: bool = False) -> List:
+def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_retries: int = 3, print_progress: bool = False, max_comments: int = None) -> List:
     """
-    Fetch all comment threads for a YouTube video with pagination and retry logic.
+    Fetch comment threads for a YouTube video up to a specified limit.
+    
+    Args:
+        api: Initialized YouTube API client
+        video_id: YouTube video ID to fetch comments for
+        per_page: Number of comments to fetch per request (default: 100)
+        max_retries: Maximum number of retry attempts for failed requests (default: 3)
+        print_progress: Whether to print progress messages
+        max_comments: Maximum number of comments to fetch (optional)
     """
     if not video_id:
         raise ValueError("Video ID cannot be empty")
@@ -33,9 +41,14 @@ def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_re
             
             threads.append(response)
             total_comments += len(response.items)
-            if print_progress:  # Only print if flag is True
+            
+            if print_progress:
                 print(f"Fetched {len(response.items)} top-level comments. Total: {total_comments}")
             
+            # Stop if we've reached the maximum
+            if max_comments and total_comments >= max_comments:
+                break
+                
             token = getattr(response, 'nextPageToken', None)
             if not token:
                 break

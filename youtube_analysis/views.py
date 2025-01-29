@@ -62,29 +62,31 @@ def process_video():
             # Get comment count from video statistics
             comment_count = int(video_details.items[0].statistics.commentCount)
 
-            # Check if comments exceed beta limit
-            if comment_count > 1000:
+            # Check if comments exceed hard limit
+            if comment_count > current_app.config['MAX_COMMENTS_ALLOWED']:
                 return jsonify({
-                    'error': f'This video has {comment_count:,} comments. During the beta phase, we can only process videos with 1,000 comments or fewer.'
+                    'error': f'This video has {comment_count:,} comments. We cannot process videos with more than {current_app.config["MAX_COMMENTS_ALLOWED"]:,} comments.'
                 }), 400
+
+            # Create video record
+            video = Video(
+                video_id=video_id,
+                title=video_details.items[0].snippet.title,
+                user_id=current_user.id
+            )
+            db.session.add(video)
+            db.session.commit()
+
+            # Return success to start batch processing
+            return jsonify({
+                'status': 'initiated',
+                'video_id': video_id,
+                'total_comments': comment_count,
+                'will_be_capped': comment_count > current_app.config['MAX_COMMENTS_TO_PROCESS']
+            })
+
         except Exception as e:
             return jsonify({'error': f'Failed to fetch video details: {str(e)}'}), 400
-
-        # Create video record
-        video = Video(
-            video_id=video_id,
-            title=video_details.items[0].snippet.title,
-            user_id=current_user.id
-        )
-        db.session.add(video)
-        db.session.commit()
-
-        # Return success to start batch processing
-        return jsonify({
-            'status': 'initiated',
-            'video_id': video_id,
-            'total_comments': comment_count
-        })
 
     except Exception as e:
         print(f"Process video error: {e}")
@@ -104,7 +106,12 @@ def process_batch(video_id):
 
         # Get comments if not already fetched
         try:
-            threads = get_all_comment_threads(api, video_id, print_progress=(processed_count == 0))
+            threads = get_all_comment_threads(
+                api, 
+                video_id, 
+                print_progress=(processed_count == 0),
+                max_comments=current_app.config['MAX_COMMENTS_TO_PROCESS']
+            )
             if not threads:
                 return jsonify({
                     'status': 'completed',
@@ -112,15 +119,17 @@ def process_batch(video_id):
                     'total': 0
                 })
                 
-            # Calculate total comments once
+            # Calculate total comments and apply cap
             total_comments = sum(len(thread.items) for thread in threads)
+            capped_total = min(total_comments, current_app.config['MAX_COMMENTS_TO_PROCESS'])
             
-            # If we've processed all comments, we're done
-            if processed_count >= total_comments:
+            # If we've hit the cap, return completed status
+            if processed_count >= capped_total:
                 return jsonify({
                     'status': 'completed',
                     'processed': processed_count,
-                    'total': total_comments
+                    'total': capped_total,
+                    'message': f'All {processed_count:,} comments have been processed.'
                 })
         except Exception as e:
             return jsonify({'error': f'Failed to fetch comments: {str(e)}'}), 400
@@ -130,12 +139,17 @@ def process_batch(video_id):
         existing_comment_ids = set(c.comment_id for c in Comment.query.filter_by(video_id=video_id).all())
         
         comments_checked = 0
-        remaining_to_process = total_comments - processed_count
-        batch_size = min(50, remaining_to_process)  # Adjust batch size for final batch
+        remaining_to_process = min(
+            capped_total - processed_count,  # Comments left until cap
+            50  # Regular batch size
+        )
         
         for thread in threads:
             for item in thread.items:
                 comments_checked += 1
+                # Skip if we've already processed enough comments
+                if comments_checked > capped_total:
+                    break
                 # Skip comments we've already checked in previous batches
                 if comments_checked <= processed_count:
                     continue
@@ -149,21 +163,22 @@ def process_batch(video_id):
                 # Only add if not already processed and has text
                 if comment_data['id'] not in existing_comment_ids and comment_data['text'].strip():
                     comments_to_process.append(comment_data)
-                    if len(comments_to_process) >= batch_size:
+                    if len(comments_to_process) >= remaining_to_process:
                         break
                 
-            if len(comments_to_process) >= batch_size:
+            if len(comments_to_process) >= remaining_to_process or comments_checked >= capped_total:
                 break
 
         if not comments_to_process:
             return jsonify({
                 'status': 'completed',
                 'processed': processed_count,
-                'total': total_comments
+                'total': capped_total,
+                'message': f'Processing complete with {processed_count:,} comments'
             })
 
         # Process batch
-        print(f"Processing batch of {len(comments_to_process)} comments ({processed_count + 1}-{processed_count + len(comments_to_process)} of {total_comments})")
+        print(f"Processing batch of {len(comments_to_process)} comments ({processed_count + 1}-{processed_count + len(comments_to_process)} of {capped_total})")
         
         texts = [c['text'] for c in comments_to_process]
         embeddings = embedding_service.process_in_batches(texts)
@@ -198,17 +213,23 @@ def process_batch(video_id):
         total_processed = processed_count + processed_in_batch
         
         # Check if this was the final batch
-        if total_processed >= total_comments:
+        if total_processed >= capped_total:
+            message = (
+                f'Processing stopped at {capped_total:,} comments (maximum limit)' 
+                if total_comments > capped_total
+                else f'All {total_processed:,} comments have been processed.'
+            )
             return jsonify({
                 'status': 'completed',
                 'processed': total_processed,
-                'total': total_comments
+                'total': capped_total,
+                'message': message
             })
         
         return jsonify({
             'status': 'in_progress',
             'processed': total_processed,
-            'total': total_comments
+            'total': capped_total
         })
 
     except Exception as e:
