@@ -2,7 +2,7 @@
  * Landing Page - Hero Section
  *******************************/
 .hero-section {
-    min-height: 50vh;
+    min-height: 30vh;
     /* Changed from 100vh */
     background: linear-gradient(135deg, #3498db, #9b59b6);
     display: flex;
@@ -99,14 +99,14 @@
 
 .feature-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    grid-template-columns: repeat(2, 1fr);
     gap: 2rem;
     max-width: 1200px;
     margin: 0 auto;
 }
 
 .feature-card {
-    padding: 2rem;
+    padding: 3rem;
     border-radius: 12px;
     background: white;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
@@ -118,19 +118,62 @@
 }
 
 .feature-icon {
-    font-size: 2.5rem;
-    margin-bottom: 1rem;
+    font-size: 3.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.feature-card h4 {
+    color: #3498db;
+    font-size: 1.2rem;
+    margin-bottom: 1.5rem;
+    font-weight: 500;
 }
 
 .feature-card h3 {
     color: #2c3e50;
-    font-size: 1.3rem;
-    margin-bottom: 1rem;
+    font-size: 1.5rem;
+    margin-bottom: 1.2rem;
+}
+
+.feature-card ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.feature-card li {
+    color: #666;
+    margin-bottom: 0.8rem;
+    padding-left: 1.5rem;
+    position: relative;
+    line-height: 1.5;
+}
+
+.feature-card li::before {
+    content: "•";
+    color: #3498db;
+    font-weight: bold;
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(52, 152, 219, 0.15);
 }
 
 .feature-card p {
     color: #666;
     line-height: 1.6;
+    font-size: 1.1rem;
+}
+
+/* Ensure responsiveness */
+@media (max-width: 768px) {
+    .feature-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 /*******************************
