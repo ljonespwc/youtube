@@ -28,16 +28,32 @@
     <div class="hero-section">
         <div class="hero-content">
             <h1 class="hero-title">YouTube Comments: Blessing or Curse?</h1>
-            <h2 class="hero-subtitle">Transform your love-hate relationship with comments into pure bliss.</h2>
+            <h2 class="hero-subtitle">Transform your love-hate relationship with viewer comments into pure bliss.</h2>
 
             <div class="sign-in-card">
                 <div class="card-body text-center">
-                    <h3 class="welcome-text">Welcome Back! 👋</h3>
-                    <p class="card-text">Sign in to access all the bliss of having your video comments automatically analyzed.
+                    <h3 class="welcome-text">You're Here! 👋</h3>
+                    <p class="card-text">Sign in to access all the bliss of having your video comments automatically
+                        analyzed.
                     </p>
                     <a href="{{ url_for('auth.google_login') }}" class="btn btn-primary btn-lg sign-in-button">
                         Sign in with Google
                     </a>
+                </div>
+            </div>
+
+            <div class="feature-highlights">
+                <div class="highlight-item">
+                    <span class="highlight-icon">⚡</span>
+                    <span class="highlight-text">No software to learn</span>
+                </div>
+                <div class="highlight-item">
+                    <span class="highlight-icon">⏱️</span>
+                    <span class="highlight-text">Massive time savings</span>
+                </div>
+                <div class="highlight-item">
+                    <span class="highlight-icon">💡</span>
+                    <span class="highlight-text">Insights within seconds</span>
                 </div>
             </div>
         </div>
@@ -46,8 +62,10 @@
     <div class="features-section">
         <div class="feature-grid">
             <div class="feature-card" data-aos="fade-up">
-                <div class="feature-icon">🎯</div>
-                <h3>Smart Clustering</h3>
+                <div class="feature-header">
+                    <div class="feature-icon">🎯</div>
+                    <h3>Smart Clustering</h3>
+                </div>
                 <h4>Find Hidden Patterns in Your Comments</h4>
                 <ul>
                     <li>See major discussion themes at a glance</li>
@@ -58,8 +76,10 @@
             </div>
 
             <div class="feature-card" data-aos="fade-up" data-aos-delay="100">
-                <div class="feature-icon">❤️</div>
-                <h3>Sentiment Analysis</h3>
+                <div class="feature-header">
+                    <div class="feature-icon">❤️</div>
+                    <h3>Sentiment Analysis</h3>
+                </div>
                 <h4>Measure Your Audience's Emotional Response</h4>
                 <ul>
                     <li>Track positive and negative reactions</li>
@@ -70,8 +90,10 @@
             </div>
 
             <div class="feature-card" data-aos="fade-up" data-aos-delay="200">
-                <div class="feature-icon">🔍</div>
-                <h3>Semantic Search</h3>
+                <div class="feature-header">
+                    <div class="feature-icon">🔍</div>
+                    <h3>Semantic Search</h3>
+                </div>
                 <h4>Find Exactly What You Need</h4>
                 <ul>
                     <li>Search by concept, not just keywords</li>
@@ -82,8 +104,10 @@
             </div>
 
             <div class="feature-card" data-aos="fade-up" data-aos-delay="300">
-                <div class="feature-icon">📈</div>
-                <h3>Comment Trends</h3>
+                <div class="feature-header">
+                    <div class="feature-icon">📈</div>
+                    <h3>Comment Trends</h3>
+                </div>
                 <h4>Track Your Audience Evolution</h4>
                 <ul>
                     <li>Watch sentiment trends emerge in real-time</li>
