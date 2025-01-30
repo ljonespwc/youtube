@@ -1,7 +1,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask_login import login_user, logout_user, login_required
 from . import oauth
-from .models import User, db
+from .models import User, db, VideoSnapshot
 import os
 import uuid
 from datetime import datetime
@@ -54,7 +54,16 @@ def authorize():
         db.session.commit()
         
         login_user(user)
-        return redirect(url_for('main.index'))
+
+        # Check if user has any snapshots
+        from .models import VideoSnapshot
+        has_snapshots = VideoSnapshot.query.filter_by(user_id=user.id).first() is not None
+        
+        # Redirect based on snapshot existence
+        if has_snapshots:
+            return redirect(url_for('main.snapshots'))
+        else:
+            return redirect(url_for('main.index'))
         
     except Exception as e:
         flash('Failed to log in with Google', 'error')
