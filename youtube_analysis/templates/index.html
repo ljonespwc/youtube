@@ -251,13 +251,32 @@
                     const errorDiv = document.createElement('div');
                     errorDiv.className = 'alert alert-danger alert-dismissible fade show';
                     errorDiv.innerHTML = `
-                        ${initData.error}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    `;
+                    ${initData.error}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
                     document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
 
                     // Hide progress bar if showing
                     document.getElementById('progress_container').style.display = 'none';
+                    return;
+                }
+
+                // If video exists and has a snapshot, use that
+                if (initData.status === 'already_processed') {
+                    console.log('Using existing snapshot:', initData.snapshot_id);
+                    state.currentSnapshotId = initData.snapshot_id;
+                    progressContainer.style.display = 'none';
+
+                    // Enable all sections
+                    document.querySelector('.search-section').classList.remove('disabled');
+                    document.querySelector('.cluster-section').classList.remove('disabled');
+                    document.querySelector('.sentiment-section').classList.remove('disabled');
+                    document.querySelector('.action-buttons').classList.remove('disabled');
+                    document.getElementById('downloadPdfBtn').disabled = false;
+
+                    // Get existing data
+                    await getClusters();
+                    await updateSentimentSummary();
                     return;
                 }
 
@@ -470,17 +489,21 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'Clustering failed');
 
-                // Update info with results
+                // Filter clusters first
+                const MIN_CLUSTER_SIZE = 6;
+                const displayedClusters = data.clusters.filter(cluster => cluster.size >= MIN_CLUSTER_SIZE);
+
+                // Update info with accurate count
                 clusterInfo.innerHTML = `
-                <div class="info-box">
-                    From ${data.total_comments.toLocaleString()} top-level comments across ${data.cluster_count} themes
-                    <div class="snapshot-time">Processed on ${data.snapshot_created}</div>
-                </div>
-            `;
+                    <div class="info-box">
+                        From ${data.total_comments.toLocaleString()} top-level comments across ${displayedClusters.length} themes
+                        <div class="snapshot-time">Processed on ${data.snapshot_created}</div>
+                    </div>
+                `;
+
 
                 // Update clusters with improved visualization
                 const clustersDiv = document.getElementById('clusters_results');
-                const MIN_CLUSTER_SIZE = 6;
 
                 // Filter and display only clusters with more than 5 comments
                 clustersDiv.innerHTML = data.clusters

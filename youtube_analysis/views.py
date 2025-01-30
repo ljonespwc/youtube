@@ -62,9 +62,8 @@ def process_video():
         # If we have both video and snapshot, and snapshot is processed, return success
         if video and snapshot and snapshot.processed_comments > 0:
             return jsonify({
-                'status': 'success',
-                'video_id': video_id,
-                'message': 'Video already processed'
+                'status': 'already_processed',  # Changed from 'success'
+                'snapshot_id': snapshot.id      # Added snapshot_id
             })
 
         # If this is a new video, proceed with initial processing
