@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Compare Snapshots{% endblock %}
+
+{% block content %}
+<div class="comparison-container">
+    <!-- Left Side -->
+    <div class="comparison-side">
+        <div class="video-info">
+            <img src="https://img.youtube.com/vi/{{ snapshot1.video.video_id }}/mqdefault.jpg" alt="Video thumbnail"
+                class="video-thumbnail">
+            <h3>{{ snapshot1.video.title }}</h3>
+            <div class="snapshot-time">
+                {{ snapshot1.snapshot.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+            </div>
+        </div>
+
+        <!-- Sentiment Section -->
+        <div class="sentiment-section">
+            <h4>Comment Sentiment</h4>
+            <div class="sentiment-summary">
+                <div class="sentiment-bars">
+                    {% set total1 = snapshot1.comments|length %}
+                    {% set positive1 = snapshot1.comments|selectattr('sentiment_category', 'equalto',
+                    'positive')|list|length %}
+                    {% set neutral1 = snapshot1.comments|selectattr('sentiment_category', 'equalto',
+                    'neutral')|list|length %}
+                    {% set negative1 = snapshot1.comments|selectattr('sentiment_category', 'equalto',
+                    'negative')|list|length %}
+
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😊 Positive</span>
+                            <span>{{ positive1 }} ({{ '%.1f'|format(positive1/total1*100) }}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar positive" style="width: {{ positive1/total1*100 }}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😐 Neutral</span>
+                            <span>{{ neutral1 }} ({{ '%.1f'|format(neutral1/total1*100) }}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar neutral" style="width: {{ neutral1/total1*100 }}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😟 Negative</span>
+                            <span>{{ negative1 }} ({{ '%.1f'|format(negative1/total1*100) }}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar negative" style="width: {{ negative1/total1*100 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clusters Section -->
+        <div class="clusters-section">
+            <h4>Comment Themes</h4>
+            {% for cluster in snapshot1.clusters %}
+            <div class="cluster">
+                <div class="cluster-header">
+                    <div class="cluster-title">
+                        <h5>{{ cluster.summary }}</h5>
+                        <span class="cluster-size">{{ cluster.size }} comments</span>
+                    </div>
+                </div>
+                <div class="cluster-description">
+                    {{ cluster.description }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Right Side -->
+    <div class="comparison-side">
+        <div class="video-info">
+            <img src="https://img.youtube.com/vi/{{ snapshot2.video.video_id }}/mqdefault.jpg" alt="Video thumbnail"
+                class="video-thumbnail">
+            <h3>{{ snapshot2.video.title }}</h3>
+            <div class="snapshot-time">
+                {{ snapshot2.snapshot.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+            </div>
+        </div>
+
+        <!-- Sentiment Section -->
+        <div class="sentiment-section">
+            <h4>Comment Sentiment</h4>
+            <div class="sentiment-summary">
+                <div class="sentiment-bars">
+                    {% set total2 = snapshot2.comments|length %}
+                    {% set positive2 = snapshot2.comments|selectattr('sentiment_category', 'equalto',
+                    'positive')|list|length %}
+                    {% set neutral2 = snapshot2.comments|selectattr('sentiment_category', 'equalto',
+                    'neutral')|list|length %}
+                    {% set negative2 = snapshot2.comments|selectattr('sentiment_category', 'equalto',
+                    'negative')|list|length %}
+
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😊 Positive</span>
+                            <span>{{ positive2 }} ({{ '%.1f'|format(positive2/total2*100) }}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar positive" style="width: {{ positive2/total2*100 }}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😐 Neutral</span>
+                            <span>{{ neutral2 }} ({{ '%.1f'|format(neutral2/total2*100) }}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar neutral" style="width: {{ neutral2/total2*100 }}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="sentiment-bar-container">
+                        <div class="sentiment-label">
+                            <span>😟 Negative</span>
+                            <span>{{ negative2 }} ({{ '%.1f'|format(negative2/total2*100) }}%)</span>
+                        </div>
+                        <div class="sentiment-bar">
+                            <div class="bar negative" style="width: {{ negative2/total2*100 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clusters Section -->
+        <div class="clusters-section">
+            <h4>Comment Themes</h4>
+            {% for cluster in snapshot2.clusters %}
+            <div class="cluster">
+                <div class="cluster-header">
+                    <div class="cluster-title">
+                        <h5>{{ cluster.summary }}</h5>
+                        <span class="cluster-size">{{ cluster.size }} comments</span>
+                    </div>
+                </div>
+                <div class="cluster-description">
+                    {{ cluster.description }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

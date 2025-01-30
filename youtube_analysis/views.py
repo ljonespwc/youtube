@@ -784,3 +784,58 @@ def snapshots():
         print(f"Error loading snapshots: {e}")
         flash('Error loading snapshot history', 'danger')
         return redirect(url_for('main.index'))
+    
+@bp.route('/compare_snapshots')
+@login_required
+def compare_snapshots():
+    try:
+        # Get snapshot IDs from query parameters
+        snapshot1_id = request.args.get('id1')
+        snapshot2_id = request.args.get('id2')
+        
+        if not snapshot1_id or not snapshot2_id:
+            flash('Two snapshots are required for comparison', 'error')
+            return redirect(url_for('main.snapshots'))
+            
+        # Get snapshots and verify ownership
+        snapshot1 = VideoSnapshot.query.filter_by(
+            id=snapshot1_id,
+            user_id=current_user.id
+        ).first()
+        
+        snapshot2 = VideoSnapshot.query.filter_by(
+            id=snapshot2_id,
+            user_id=current_user.id
+        ).first()
+        
+        if not snapshot1 or not snapshot2:
+            flash('Invalid snapshot selection', 'error')
+            return redirect(url_for('main.snapshots'))
+            
+        # Get videos
+        video1 = Video.query.get(snapshot1.video_id)
+        video2 = Video.query.get(snapshot2.video_id)
+        
+        # Get comments and clusters for each snapshot
+        snapshot1_data = {
+            'snapshot': snapshot1,
+            'video': video1,
+            'comments': Comment.query.filter_by(snapshot_id=snapshot1.id).all(),
+            'clusters': CommentCluster.query.filter_by(snapshot_id=snapshot1.id).all()
+        }
+        
+        snapshot2_data = {
+            'snapshot': snapshot2,
+            'video': video2,
+            'comments': Comment.query.filter_by(snapshot_id=snapshot2.id).all(),
+            'clusters': CommentCluster.query.filter_by(snapshot_id=snapshot2.id).all()
+        }
+        
+        return render_template('compare.html', 
+                             snapshot1=snapshot1_data,
+                             snapshot2=snapshot2_data)
+                             
+    except Exception as e:
+        print(f"Comparison error: {e}")
+        flash('Error loading comparison', 'error')
+        return redirect(url_for('main.snapshots'))

@@ -106,6 +106,19 @@
         const compareButton = document.getElementById('compareButton');
 
         compareButton.disabled = selectedCheckboxes.length !== 2;
+
+        // Store selected IDs in the button's data attributes
+        if (selectedCheckboxes.length === 2) {
+            compareButton.onclick = function () {
+                const selectedIds = Array.from(selectedCheckboxes).map(cb => cb.dataset.snapshotId);
+                compareSnapshots(selectedIds[0], selectedIds[1]);
+            };
+        }
+    }
+
+    // New function to handle comparison
+    function compareSnapshots(snapshot1, snapshot2) {
+        window.location.href = `/compare_snapshots?id1=${snapshot1}&id2=${snapshot2}`;
     }
 
     function regenerateSnapshot(snapshotId) {

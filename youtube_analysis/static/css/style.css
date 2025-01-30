@@ -456,6 +456,42 @@ mark {
 }
 
 /*******************************
+ * Comparison Page
+ *******************************/
+.comparison-container {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    max-width: 1600px;
+    margin: 0 auto;
+}
+
+.comparison-side {
+    flex: 1;
+    min-width: 0;
+    /* Prevents flex items from overflowing */
+}
+
+.video-info {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.video-info h3 {
+    margin: 10px 0;
+    font-size: 1.2em;
+    color: #2c3e50;
+}
+
+.snapshot-time {
+    color: #666;
+    font-size: 0.9em;
+}
+
+/*******************************
  * Snapshots Page
  *******************************/
 .snapshots-container {
