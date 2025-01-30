@@ -26,12 +26,14 @@ class Video(db.Model):
 
 class Comment(db.Model):
     __tablename__ = 'comments'
-    comment_id = db.Column(db.String(50), primary_key=True)
+    comment_id = db.Column(db.String(50))
+    snapshot_comment_id = db.Column(db.String(255), primary_key=True)
     video_id = db.Column(db.String(20), db.ForeignKey('videos.video_id'))
+    snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
     author = db.Column(db.String(100))
     text = db.Column(db.Text)
     embedding = db.Column(ARRAY(db.Float))
-    sentiment_score = db.Column(db.Float)  # -1 to 1 scale
+    sentiment_score = db.Column(db.Float)
     is_toxic = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -58,7 +60,7 @@ class VideoSnapshot(db.Model):
     video = db.relationship('Video', backref='snapshots', lazy=True)
     user = db.relationship('User', backref='snapshots', lazy=True)
     clusters = db.relationship('CommentCluster', backref='snapshot', lazy=True)
-    snapshot_comments = db.relationship('Comment', secondary='snapshot_comments', lazy='dynamic')
+    comments = db.relationship('Comment', backref='snapshot', lazy=True) 
 
 class CommentCluster(db.Model):
     __tablename__ = 'comment_clusters'
@@ -69,9 +71,3 @@ class CommentCluster(db.Model):
     size = db.Column(db.Integer)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     comment_ids = db.Column(ARRAY(db.String))
-
-# Association table for snapshot-comment relationship
-snapshot_comments = db.Table('snapshot_comments',
-    db.Column('snapshot_id', db.String(255), db.ForeignKey('video_snapshots.id'), primary_key=True),
-    db.Column('comment_id', db.String(50), db.ForeignKey('comments.comment_id'), primary_key=True)
-)

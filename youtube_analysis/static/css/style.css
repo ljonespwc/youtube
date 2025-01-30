@@ -425,6 +425,36 @@ mark {
     margin-top: 5px;
 }
 
+.action-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.new-snapshot-btn {
+    background-color: white;
+    color: #3498db;
+    border: 2px solid #3498db;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.new-snapshot-btn:hover {
+    background-color: #3498db;
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(52, 152, 219, 0.2);
+}
+
+.new-snapshot-btn:active {
+    transform: translateY(0);
+    box-shadow: none;
+}
+
 /*******************************
  * Scrollbar Styling
  *******************************/

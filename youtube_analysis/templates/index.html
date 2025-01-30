@@ -46,7 +46,10 @@
     <div id="search_results"></div>
 </div>
 
-<div class="pdf-download-section disabled" style="text-align: right; margin: 20px 0;">
+<div class="action-buttons disabled" style="text-align: right; margin: 20px 0;">
+    <button onclick="createNewSnapshot()" class="new-snapshot-btn">
+        Create New Snapshot
+    </button>
     <button id="downloadPdfBtn" class="btn btn-primary" onclick="generatePdf()" disabled>
         Download PDF Report
         <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
@@ -70,6 +73,7 @@
         // Global state management
         const state = {
             currentVideoId: null,
+            currentSnapshotId: null,  // Add this
             embeddings: null,
             comments: null
         };
@@ -100,6 +104,27 @@
         // Main functions
         function isValidYouTubeID(id) {
             return id && /^[a-zA-Z0-9_-]{11}$/.test(id);
+        }
+
+        async function createNewSnapshot() {
+            try {
+                const response = await fetch('/create_new_snapshot', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `video_id=${encodeURIComponent(state.currentVideoId)}`
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to create new snapshot');
+                }
+
+                // Redirect with video ID parameter
+                window.location.href = `/?video_id=${state.currentVideoId}`;
+            } catch (error) {
+                console.error('Error creating new snapshot:', error);
+            }
         }
 
         async function generatePdf() {
@@ -268,6 +293,9 @@
 
                     if (batchData.status === 'completed') {
                         processing = false;
+                        console.log('Batch processing completed with data:', batchData); // Debug log
+                        state.currentSnapshotId = batchData.snapshot_id;  // Store the snapshot ID;
+                        console.log('Stored snapshot ID:', state.currentSnapshotId); // Debug log
 
                         // Show completion message if provided
                         if (batchData.message) {
@@ -288,8 +316,10 @@
                         document.querySelector('.search-section').classList.remove('disabled');
                         document.querySelector('.cluster-section').classList.remove('disabled');
                         document.querySelector('.sentiment-section').classList.remove('disabled');
-                        document.querySelector('.pdf-download-section').classList.remove('disabled');
+                        document.querySelector('.action-buttons').classList.remove('disabled');
                         document.getElementById('downloadPdfBtn').disabled = false;
+
+                        console.log('About to call getClusters with snapshot:', state.currentSnapshotId); // Debug log
 
                         // Automatically trigger clustering
                         await getClusters();
@@ -410,6 +440,11 @@
                 return;
             }
 
+            console.log('getClusters called with:', {
+                videoId: state.currentVideoId,
+                snapshotId: state.currentSnapshotId
+            }); // Debug log
+
             try {
                 // Show clustering progress
                 const clusterInfo = document.getElementById('cluster_info');
@@ -429,7 +464,7 @@
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: `video_id=${encodeURIComponent(state.currentVideoId)}`
+                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&snapshot_id=${encodeURIComponent(state.currentSnapshotId)}`
                 });
 
                 const data = await response.json();
@@ -499,5 +534,15 @@
         });
 
         document.getElementById('search_term').addEventListener('input', searchComments);
+
+        // Check for video_id in URL parameters on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            const urlParams = new URLSearchParams(window.location.search);
+            const videoId = urlParams.get('video_id');
+            if (videoId) {
+                document.getElementById('video_id').value = videoId;
+                processVideo();
+            }
+        });
     </script>
 {% endblock %}
