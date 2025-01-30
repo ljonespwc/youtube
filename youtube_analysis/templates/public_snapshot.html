@@ -16,6 +16,18 @@
         </div>
     </div>
 
+    <div class="search-section">
+        <h4 class="shared-snapshot-section-header">Search Comments</h4>
+        <div class="shared-snapshot-card">
+            <div class="search-controls">
+                <div class="search-input">
+                    <input type="text" id="search_term" placeholder="Search term">
+                </div>
+            </div>
+            <div id="search_results"></div>
+        </div>
+    </div>
+
     <!-- Sentiment Section -->
     <h4 class="shared-snapshot-section-header">Comment Sentiment</h4>
     <div class="shared-snapshot-card">
@@ -106,4 +118,95 @@
         {% endfor %}
     </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+    const debounce = (func, wait) => {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    };
+
+    function getSentimentClass(sentiment) {
+        if (sentiment <= -0.1) return 'negative-comment';
+        if (sentiment >= 0.1) return 'positive-comment';
+        return '';
+    }
+
+    const searchComments = debounce(function () {
+        const resultsDiv = document.getElementById('search_results');
+        const searchTerm = document.getElementById('search_term').value.trim();
+
+        if (!searchTerm) {
+            resultsDiv.innerHTML = '';
+            return;
+        }
+
+        // Get all comments from clusters
+        const comments = [];
+        document.querySelectorAll('.cluster-comments .comment').forEach(commentDiv => {
+            comments.push({
+                text: commentDiv.textContent.trim(),
+                // Get sentiment from class
+                sentiment: commentDiv.classList.contains('positive-comment') ? 1 :
+                    commentDiv.classList.contains('negative-comment') ? -1 : 0
+            });
+        });
+
+        // Simple search scoring
+        const results = comments
+            .map(comment => {
+                const score = comment.text.toLowerCase().includes(searchTerm.toLowerCase()) ? 1 : 0;
+                return { ...comment, score };
+            })
+            .filter(result => result.score > 0);
+
+        if (results.length === 0) {
+            resultsDiv.innerHTML = '<div class="search-summary">No matches found</div>';
+            return;
+        }
+
+        function highlightSearchTerm(text) {
+            const searchWords = searchTerm.toLowerCase().split(/\s+/);
+            let highlightedText = text;
+
+            searchWords.forEach(word => {
+                if (word.length > 0) {
+                    const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const regex = new RegExp(`(${escapedWord})`, 'gi');
+                    highlightedText = highlightedText.replace(regex, '<mark>$1</mark>');
+                }
+            });
+
+            return highlightedText;
+        }
+
+        resultsDiv.innerHTML = `
+        <div class="search-summary">
+            Found ${results.length} match${results.length === 1 ? '' : 'es'}
+        </div>
+        ${results.map(result => `
+            <div class="search-result">
+                <div class="comment ${getSentimentClass(result.sentiment)}">
+                    ${highlightSearchTerm(result.text)}
+                </div>
+            </div>
+        `).join('')}
+    `;
+    }, 300);
+
+    // Add event listeners
+    document.getElementById('search_term').addEventListener('input', searchComments);
+    document.getElementById('search_term').addEventListener('input', function (e) {
+        if (!e.target.value.trim()) {
+            document.getElementById('search_results').innerHTML = '';
+        }
+    });
+</script>
 {% endblock %}
