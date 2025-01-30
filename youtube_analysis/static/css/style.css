@@ -471,7 +471,7 @@ mark {
     min-width: 0;
 }
 
-.video-info {
+.comparison-side .video-info {
     background: white;
     padding: 15px;
     border-radius: 8px;
@@ -524,10 +524,12 @@ mark {
     border-bottom: 1px solid #eee;
 }
 
-.video-info {
+.video-card .video-info {
     display: flex;
     align-items: center;
     gap: 15px;
+    width: 100%;
+    max-width: 800px;
 }
 
 .video-thumbnail {
@@ -535,10 +537,18 @@ mark {
     border-radius: 4px;
 }
 
+.video-details {
+    width: calc(100% - 135px);
+    overflow: hidden;
+}
+
 .video-details h3 {
     margin: 0;
     font-size: 1.1em;
     color: #2c3e50;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .video-stats {
