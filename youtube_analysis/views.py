@@ -849,3 +849,33 @@ def compare_snapshots():
         print(f"Comparison error: {e}")
         flash('Error loading comparison', 'error')
         return redirect(url_for('main.snapshots'))
+
+@bp.route('/share/<share_id>')
+def public_snapshot(share_id):
+    try:
+        # Get snapshot using the share ID
+        snapshot = VideoSnapshot.query.filter_by(id=share_id).first()
+        if not snapshot:
+            flash('Snapshot not found', 'error')
+            return redirect(url_for('main.index'))
+            
+        # Get related data
+        video = Video.query.get(snapshot.video_id)
+        comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+        clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id)\
+            .filter(CommentCluster.size > 5)\
+            .order_by(CommentCluster.size.desc())\
+            .all()
+            
+        snapshot_data = {
+            'snapshot': snapshot,
+            'video': video,
+            'comments': comments,
+            'clusters': clusters
+        }
+        
+        return render_template('public_snapshot.html', snapshot=snapshot_data)
+        
+    except Exception as e:
+        print(f"Error loading shared snapshot: {e}")
+        return "Snapshot not found", 404

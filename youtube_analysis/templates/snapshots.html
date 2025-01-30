@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Analysis History{% endblock %}
+{% block title %}Snapshot History{% endblock %}
 
 {% block content %}
 <div class="snapshots-container">
@@ -69,6 +69,9 @@
                     <a href="/?video_id={{ video.id }}&snapshot_id={{ snapshot.id }}" class="btn btn-sm btn-outline-primary">
                         View Snapshot
                     </a>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="copyShareLink('{{ snapshot.id }}')">
+                        Share
+                    </button>
                 </div>
             </div>
             {% endfor %}
@@ -99,6 +102,16 @@
             list.style.display = 'none';
             icon.style.transform = 'rotate(180deg)';
         }
+    }
+
+    function copyShareLink(snapshotId) {
+        const shareUrl = `${window.location.origin}/share/${snapshotId}`;
+        navigator.clipboard.writeText(shareUrl).then(() => {
+            alert('Share link copied to clipboard!');
+        }).catch(err => {
+            console.error('Failed to copy:', err);
+            alert('Failed to copy share link');
+        });
     }
 
     function handleSnapshotSelection(checkbox) {
