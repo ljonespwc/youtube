@@ -469,7 +469,6 @@ mark {
 .comparison-side {
     flex: 1;
     min-width: 0;
-    /* Prevents flex items from overflowing */
 }
 
 .video-info {

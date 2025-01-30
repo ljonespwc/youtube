@@ -817,18 +817,28 @@ def compare_snapshots():
         video2 = Video.query.get(snapshot2.video_id)
         
         # Get comments and clusters for each snapshot
+        snapshot1_clusters = CommentCluster.query.filter_by(snapshot_id=snapshot1.id)\
+            .filter(CommentCluster.size > 5)\
+            .order_by(CommentCluster.size.desc())\
+            .all()
+            
+        snapshot2_clusters = CommentCluster.query.filter_by(snapshot_id=snapshot2.id)\
+            .filter(CommentCluster.size > 5)\
+            .order_by(CommentCluster.size.desc())\
+            .all()
+        
         snapshot1_data = {
             'snapshot': snapshot1,
             'video': video1,
             'comments': Comment.query.filter_by(snapshot_id=snapshot1.id).all(),
-            'clusters': CommentCluster.query.filter_by(snapshot_id=snapshot1.id).all()
+            'clusters': snapshot1_clusters
         }
         
         snapshot2_data = {
             'snapshot': snapshot2,
             'video': video2,
             'comments': Comment.query.filter_by(snapshot_id=snapshot2.id).all(),
-            'clusters': CommentCluster.query.filter_by(snapshot_id=snapshot2.id).all()
+            'clusters': snapshot2_clusters
         }
         
         return render_template('compare.html', 

@@ -157,3 +157,33 @@
     </div>
 </div>
 {% endblock %}
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        function equalizeClusterHeights() {
+            const leftClusters = document.querySelectorAll('.comparison-side:first-child .cluster');
+            const rightClusters = document.querySelectorAll('.comparison-side:last-child .cluster');
+
+            // Reset heights
+            [...leftClusters, ...rightClusters].forEach(cluster => {
+                cluster.style.minHeight = 'auto';
+            });
+
+            // Compare pairs and set equal heights
+            const maxPairs = Math.min(leftClusters.length, rightClusters.length);
+            for (let i = 0; i < maxPairs; i++) {
+                const maxHeight = Math.max(
+                    leftClusters[i].offsetHeight,
+                    rightClusters[i].offsetHeight
+                );
+                leftClusters[i].style.minHeight = `${maxHeight}px`;
+                rightClusters[i].style.minHeight = `${maxHeight}px`;
+            }
+        }
+
+        // Initial run and resize handler
+        equalizeClusterHeights();
+        window.addEventListener('resize', equalizeClusterHeights);
+    });
+</script>
+{% endblock %}
