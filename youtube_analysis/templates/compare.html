@@ -69,7 +69,10 @@
                 <div class="cluster-header">
                     <div class="cluster-title">
                         <h5>{{ cluster.summary }}</h5>
-                        <span class="cluster-size">{{ cluster.size }} comments</span>
+                        <span class="cluster-size">
+                            {{ cluster.size }} comments
+                            ({{ '%.1f'|format(cluster.size / snapshot1.comments|length * 100) }}%)
+                        </span>
                     </div>
                 </div>
                 <div class="cluster-description">
@@ -145,7 +148,10 @@
                 <div class="cluster-header">
                     <div class="cluster-title">
                         <h5>{{ cluster.summary }}</h5>
-                        <span class="cluster-size">{{ cluster.size }} comments</span>
+                        <span class="cluster-size">
+                            {{ cluster.size }} comments
+                            ({{ '%.1f'|format(cluster.size / snapshot2.comments|length * 100) }}%)
+                        </span>
                     </div>
                 </div>
                 <div class="cluster-description">
