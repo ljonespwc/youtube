@@ -552,7 +552,7 @@ mark {
 }
 
 .snapshots-list {
-    display: block;
+    transition: all 0.2s ease;
 }
 
 .snapshot-row {
