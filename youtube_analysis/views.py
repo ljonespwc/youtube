@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, jsonify, Response, current_app, send_file
+from flask import Blueprint, render_template, request, jsonify, Response, current_app, send_file, flash, redirect, url_for
 from flask_login import login_required, current_user
 from .models import db, Video, Comment, VideoSnapshot, CommentCluster
 from .utils.youtube_service import get_all_comment_threads
@@ -725,3 +725,62 @@ def create_new_snapshot():
         print(f"Error creating new snapshot: {e}")
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+    
+@bp.route('/snapshots')
+@login_required
+def snapshots():
+    try:
+        # Get all videos for the user with their snapshots
+        videos = Video.query.filter_by(user_id=current_user.id)\
+            .order_by(Video.created_at.desc())\
+            .all()
+        
+        video_data = []
+        for video in videos:
+            # Get snapshots for this video
+            snapshots = VideoSnapshot.query.filter_by(
+                video_id=video.video_id,
+                user_id=current_user.id
+            ).order_by(VideoSnapshot.created_at.desc()).all()
+            
+            # Get stats for each snapshot
+            snapshot_data = []
+            for snapshot in snapshots:
+                # Get comment stats
+                comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+                
+                # Calculate sentiment breakdown
+                total_comments = len(comments)
+                positive = sum(1 for c in comments if c.sentiment_category == 'positive')
+                negative = sum(1 for c in comments if c.sentiment_category == 'negative')
+                neutral = sum(1 for c in comments if c.sentiment_category == 'neutral')
+                
+                # Get cluster count
+                clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id).count()
+                
+                snapshot_data.append({
+                    'id': snapshot.id,
+                    'created_at': snapshot.created_at,
+                    'total_comments': total_comments,
+                    'sentiment': {
+                        'positive': positive,
+                        'negative': negative,
+                        'neutral': neutral
+                    },
+                    'cluster_count': clusters
+                })
+            
+            video_data.append({
+                'id': video.video_id,
+                'title': video.title,
+                'snapshot_count': len(snapshots),
+                'last_analysis': snapshots[0].created_at if snapshots else None,
+                'snapshots': snapshot_data
+            })
+        
+        return render_template('snapshots.html', videos=video_data)
+        
+    except Exception as e:
+        print(f"Error loading snapshots: {e}")
+        flash('Error loading snapshot history', 'danger')
+        return redirect(url_for('main.index'))

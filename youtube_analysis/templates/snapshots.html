@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Analysis History{% endblock %}
+
+{% block content %}
+<div class="snapshots-container">
+    <div class="header-section">
+        <h1>Snapshot History</h1>
+        <button id="compareButton" class="btn btn-primary" disabled>
+            Compare 2 Snapshots
+        </button>
+    </div>
+
+    {% if videos %}
+    {% for video in videos %}
+    <div class="video-card">
+        <div class="video-header" onclick="toggleSnapshots('{{ video.id }}')">
+            <div class="video-info">
+                <img src="https://img.youtube.com/vi/{{ video.id }}/mqdefault.jpg" alt="Video thumbnail"
+                    class="video-thumbnail">
+                <div class="video-details">
+                    <h3>{{ video.title }}</h3>
+                    <div class="video-stats">
+                        {{ video.snapshot_count }} snapshot{{ 's' if video.snapshot_count != 1 }}
+                        • Last analysis: {{ video.last_analysis.strftime('%B %d, %Y') }}
+                    </div>
+                </div>
+            </div>
+            <div class="expand-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path
+                        d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708l6-6z" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="snapshots-list" id="snapshots-{{ video.id }}" style="display: block;">
+            {% for snapshot in video.snapshots %}
+            <div class="snapshot-row">
+                <div class="snapshot-select">
+                    <input type="checkbox" class="snapshot-checkbox" data-snapshot-id="{{ snapshot.id }}"
+                        onchange="handleSnapshotSelection(this)">
+                </div>
+                <div class="snapshot-info">
+                    <div class="snapshot-time">
+                        {{ snapshot.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                    </div>
+                    <div class="snapshot-stats">
+                        <span class="comment-count">
+                            {{ snapshot.total_comments }} comments
+                        </span>
+                        <div class="mini-sentiment-bars">
+                            <div class="mini-bar positive"
+                                style="width: {{ (snapshot.sentiment.positive / snapshot.total_comments * 100) if snapshot.total_comments else 0 }}%">
+                            </div>
+                            <div class="mini-bar neutral"
+                                style="width: {{ (snapshot.sentiment.neutral / snapshot.total_comments * 100) if snapshot.total_comments else 0 }}%">
+                            </div>
+                            <div class="mini-bar negative"
+                                style="width: {{ (snapshot.sentiment.negative / snapshot.total_comments * 100) if snapshot.total_comments else 0 }}%">
+                            </div>
+                        </div>
+                        <span class="cluster-count">
+                            {{ snapshot.cluster_count }} clusters
+                        </span>
+                    </div>
+                </div>
+                <div class="snapshot-actions">
+                    <a href="/?video_id={{ video.id }}&snapshot_id={{ snapshot.id }}" class="btn btn-sm btn-outline-primary">
+                        View Snapshot
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="no-snapshots">
+        <p>No analysis snapshots found. Process some videos to see their history here.</p>
+        <a href="{{ url_for('main.index') }}" class="btn btn-primary">
+            Analyze a Video
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleSnapshots(videoId) {
+        const list = document.getElementById(`snapshots-${videoId}`);
+        const icon = list.previousElementSibling.querySelector('.expand-icon svg');
+
+        if (list.style.display === 'none') {
+            list.style.display = 'block';
+            icon.style.transform = 'rotate(0deg)';
+        } else {
+            list.style.display = 'none';
+            icon.style.transform = 'rotate(180deg)';
+        }
+    }
+
+    function handleSnapshotSelection(checkbox) {
+        const selectedCheckboxes = document.querySelectorAll('.snapshot-checkbox:checked');
+        const compareButton = document.getElementById('compareButton');
+
+        compareButton.disabled = selectedCheckboxes.length !== 2;
+    }
+
+    function regenerateSnapshot(snapshotId) {
+        // Placeholder for future implementation
+        console.log(`Regenerate snapshot: ${snapshotId}`);
+    }
+</script>
+{% endblock %}

@@ -456,6 +456,147 @@ mark {
 }
 
 /*******************************
+ * Snapshots Page
+ *******************************/
+.snapshots-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.header-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.video-card {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    margin-bottom: 20px;
+    overflow: hidden;
+}
+
+.video-header {
+    padding: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    background: #f8f9fa;
+    border-bottom: 1px solid #eee;
+}
+
+.video-info {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.video-thumbnail {
+    width: 120px;
+    border-radius: 4px;
+}
+
+.video-details h3 {
+    margin: 0;
+    font-size: 1.1em;
+    color: #2c3e50;
+}
+
+.video-stats {
+    color: #666;
+    font-size: 0.9em;
+    margin-top: 5px;
+}
+
+.video-header:hover .expand-icon {
+    color: #333;
+}
+
+.snapshots-list {
+    display: block;
+}
+
+.snapshot-row {
+    display: flex;
+    align-items: center;
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.snapshot-select {
+    width: 40px;
+    text-align: center;
+}
+
+.snapshot-info {
+    flex: 1;
+    margin: 0 15px;
+}
+
+.snapshot-time {
+    font-size: 0.9em;
+    color: #666;
+}
+
+.snapshot-stats {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-top: 5px;
+}
+
+.mini-sentiment-bars {
+    display: flex;
+    width: 150px;
+    height: 6px;
+    background: #f0f0f0;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.mini-bar {
+    height: 100%;
+}
+
+.mini-bar.positive {
+    background: #2ecc71;
+}
+
+.mini-bar.neutral {
+    background: #95a5a6;
+}
+
+.mini-bar.negative {
+    background: #e74c3c;
+}
+
+.snapshot-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.no-snapshots {
+    text-align: center;
+    padding: 40px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.expand-icon {
+    color: #666;
+    transition: transform 0.2s ease;
+}
+
+.expand-icon svg {
+    transition: transform 0.2s ease;
+}
+
+/*******************************
  * Scrollbar Styling
  *******************************/
 ::-webkit-scrollbar {
