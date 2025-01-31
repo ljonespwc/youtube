@@ -22,7 +22,9 @@
                     <h3>{{ video.title }}</h3>
                     <div class="video-stats">
                         {{ video.snapshot_count }} snapshot{{ 's' if video.snapshot_count != 1 }}
+                        {% if video.last_analysis %}
                         • Last analysis: {{ video.last_analysis.strftime('%B %d, %Y') }}
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -73,6 +75,28 @@
                     <button class="btn btn-sm btn-outline-secondary" onclick="copyShareLink('{{ snapshot.id }}')">
                         Share
                     </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="confirmArchive('{{ snapshot.id }}')">
+                        Archive
+                    </button>
+                </div>
+
+                <!-- Add Modal for confirmation -->
+                <div class="modal fade" id="archiveModal" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Archive Snapshot</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                Are you sure you want to archive this snapshot? It will no longer appear in your snapshot list.
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" class="btn btn-danger" id="confirmArchiveBtn">Archive</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             {% endfor %}
@@ -139,5 +163,70 @@
         // Placeholder for future implementation
         console.log(`Regenerate snapshot: ${snapshotId}`);
     }
+
+    const archiveModal = new bootstrap.Modal(document.getElementById('archiveModal'));
+    let snapshotToArchive = null;
+
+    function confirmArchive(snapshotId) {
+        snapshotToArchive = snapshotId;
+        archiveModal.show();
+    }
+
+    document.getElementById('confirmArchiveBtn').addEventListener('click', async function () {
+        if (!snapshotToArchive) return;
+
+        try {
+            const response = await fetch(`/archive_snapshot/${snapshotToArchive}`, {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error);
+
+            // Hide the modal
+            archiveModal.hide();
+
+            // Remove the snapshot row
+            const snapshotRow = document.querySelector(`[data-snapshot-id="${snapshotToArchive}"]`)
+                .closest('.snapshot-row');
+            snapshotRow.remove();
+
+            // If no more active snapshots for this video, hide the video card
+            if (!data.has_active_snapshots) {
+                const videoCard = document.querySelector(`#snapshots-${data.video_id}`)
+                    .closest('.video-card');
+                videoCard.remove();
+            }
+
+            // Show success message
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-success alert-dismissible fade show';
+            alert.innerHTML = `
+            Snapshot archived successfully
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+            document.querySelector('.snapshots-container').insertBefore(
+                alert,
+                document.querySelector('.video-card')
+            );
+
+            // Reset state
+            snapshotToArchive = null;
+
+        } catch (error) {
+            console.error('Error archiving snapshot:', error);
+            // Show error message
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-danger alert-dismissible fade show';
+            alert.innerHTML = `
+            Failed to archive snapshot: ${error.message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+            document.querySelector('.snapshots-container').insertBefore(
+                alert,
+                document.querySelector('.video-card')
+            );
+        }
+    });
 </script>
 {% endblock %}

@@ -736,46 +736,49 @@ def snapshots():
         
         video_data = []
         for video in videos:
-            # Get snapshots for this video
-            snapshots = VideoSnapshot.query.filter_by(
-                video_id=video.video_id,
-                user_id=current_user.id
+            # Get unarchived snapshots
+            snapshots = VideoSnapshot.query.filter(
+                VideoSnapshot.video_id == video.video_id,
+                VideoSnapshot.user_id == current_user.id,
+                VideoSnapshot.is_archived == False
             ).order_by(VideoSnapshot.created_at.desc()).all()
             
-            # Get stats for each snapshot
-            snapshot_data = []
-            for snapshot in snapshots:
-                # Get comment stats
-                comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+            # Only process videos with active snapshots
+            if snapshots:
+                # Get stats for each snapshot
+                snapshot_data = []
+                for snapshot in snapshots:
+                    # Get comment stats
+                    comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+                    
+                    # Calculate sentiment breakdown
+                    total_comments = len(comments)
+                    positive = sum(1 for c in comments if c.sentiment_category == 'positive')
+                    negative = sum(1 for c in comments if c.sentiment_category == 'negative')
+                    neutral = sum(1 for c in comments if c.sentiment_category == 'neutral')
+                    
+                    # Get cluster count
+                    clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id).count()
+                    
+                    snapshot_data.append({
+                        'id': snapshot.id,
+                        'created_at': snapshot.created_at,
+                        'total_comments': total_comments,
+                        'sentiment': {
+                            'positive': positive,
+                            'negative': negative,
+                            'neutral': neutral
+                        },
+                        'cluster_count': clusters
+                    })
                 
-                # Calculate sentiment breakdown
-                total_comments = len(comments)
-                positive = sum(1 for c in comments if c.sentiment_category == 'positive')
-                negative = sum(1 for c in comments if c.sentiment_category == 'negative')
-                neutral = sum(1 for c in comments if c.sentiment_category == 'neutral')
-                
-                # Get cluster count
-                clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id).count()
-                
-                snapshot_data.append({
-                    'id': snapshot.id,
-                    'created_at': snapshot.created_at,
-                    'total_comments': total_comments,
-                    'sentiment': {
-                        'positive': positive,
-                        'negative': negative,
-                        'neutral': neutral
-                    },
-                    'cluster_count': clusters
+                video_data.append({
+                    'id': video.video_id,
+                    'title': video.title,
+                    'snapshot_count': len(snapshots),
+                    'last_analysis': snapshots[0].created_at,  # Will always have a value due to if snapshots check
+                    'snapshots': snapshot_data
                 })
-            
-            video_data.append({
-                'id': video.video_id,
-                'title': video.title,
-                'snapshot_count': len(snapshots),
-                'last_analysis': snapshots[0].created_at if snapshots else None,
-                'snapshots': snapshot_data
-            })
         
         return render_template('snapshots.html', videos=video_data)
         
@@ -878,3 +881,35 @@ def public_snapshot(share_id):
     except Exception as e:
         print(f"Error loading shared snapshot: {e}")
         return "Snapshot not found", 404
+    
+@bp.route('/archive_snapshot/<snapshot_id>', methods=['POST'])
+@login_required
+def archive_snapshot(snapshot_id):
+    try:
+        snapshot = VideoSnapshot.query.filter_by(
+            id=snapshot_id,
+            user_id=current_user.id
+        ).first()
+        
+        if not snapshot:
+            return jsonify({'error': 'Snapshot not found'}), 404
+            
+        snapshot.is_archived = True
+        db.session.commit()
+        
+        # Check if this was the last active snapshot for the video
+        active_snapshots = VideoSnapshot.query.filter_by(
+            video_id=snapshot.video_id,
+            user_id=current_user.id,
+            is_archived=False
+        ).count()
+        
+        return jsonify({
+            'success': True,
+            'video_id': snapshot.video_id,
+            'has_active_snapshots': active_snapshots > 0
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500

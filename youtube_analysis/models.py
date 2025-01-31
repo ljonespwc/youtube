@@ -55,6 +55,7 @@ class VideoSnapshot(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     total_comments = db.Column(db.Integer)
     processed_comments = db.Column(db.Integer)
+    is_archived = db.Column(db.Boolean, default=False)
     
     # Relationships
     video = db.relationship('Video', backref='snapshots', lazy=True)
