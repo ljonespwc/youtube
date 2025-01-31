@@ -7,7 +7,7 @@
     <div class="row justify-content-center">
         <div class="col-md-8 text-center">
             <div class="input-group-custom"> <!-- renamed to avoid any Bootstrap conflict -->
-                <input type="text" id="video_id" placeholder="Enter YouTube Video ID">
+                <input type="text" id="video_id" placeholder="Enter YouTube Video URL or ID">
                 <button onclick="processVideo()">Process Video</button>
             </div>
         </div>
@@ -101,11 +101,30 @@
         `;
         };
 
-        // Main functions
-        function isValidYouTubeID(id) {
-            return id && /^[a-zA-Z0-9_-]{11}$/.test(id);
+        function extractVideoId(input) {
+            // Handle different YouTube URL formats, including IDs with hyphens
+            const patterns = [
+                /(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/, // Standard and shortened URLs
+                /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/, // Embed URLs
+                /^([a-zA-Z0-9_-]{11})$/ // Direct video ID
+            ];
+
+            for (let pattern of patterns) {
+                const match = input.match(pattern);
+                if (match) {
+                    return match[1];  // Return the captured video ID
+                }
+            }
+            return null;  // Return null if no valid ID found
         }
 
+        // Modify isValidYouTubeID to use this:
+        function isValidYouTubeID(input) {
+            const videoId = extractVideoId(input);
+            return videoId !== null;
+        }
+
+        // Main functions
         async function createNewSnapshot() {
             try {
                 const response = await fetch('/create_new_snapshot', {
@@ -220,11 +239,16 @@
         }
 
         async function processVideo() {
-            const videoId = document.getElementById('video_id').value.trim();
-            if (!videoId || !isValidYouTubeID(videoId)) {
-                showError('youtube_player', 'Please enter a valid YouTube Video ID');
+            const userInput = document.getElementById('video_id').value.trim();
+            const videoId = extractVideoId(userInput);
+
+            if (!videoId) {
+                showError('youtube_player', 'Please enter a valid YouTube Video URL or ID');
                 return;
             }
+
+            // Update the input field with the extracted ID (optional)
+            document.getElementById('video_id').value = videoId;
 
             try {
                 // Show progress bar
