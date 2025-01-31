@@ -29,9 +29,22 @@ sentiment_service = SentimentService(embedding_service)
 summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
 
+def get_user_guidance():
+    snapshot_count = VideoSnapshot.query.filter_by(user_id=current_user.id).count()
+    if snapshot_count == 0:
+        return 'first_time'
+    elif snapshot_count == 1:
+        return 'new_user'
+    return None
+
 @bp.route('/')
 @login_required
 def index():
+    guidance = get_user_guidance()
+    if guidance == 'first_time':
+        flash('👋 Enter a YouTube video URL or ID to create for first snapshot.', 'guidance-info')
+    elif guidance == 'new_user':
+        flash('✅ Now create a second snapshot! It could be the same video, another video of yours, or someone else''s video entirely.', 'guidance-info')
     return render_template('index.html')
 
 @bp.route('/process_video', methods=['POST'])
@@ -728,6 +741,11 @@ def create_new_snapshot():
 @bp.route('/snapshots')
 @login_required
 def snapshots():
+    guidance = get_user_guidance()
+    if guidance == 'first_time':
+        flash('After creating your first snapshot, return here to view, compare, share, and archive your analyses. 👍', 'guidance-info')
+    elif guidance == 'new_user':
+        flash('✅ Once you have a second snapshot, use the checkboxes to select any two snapshots for quick side-by-side comparisons.', 'guidance-info')
     try:
         # Get all videos for the user with their snapshots
         videos = Video.query.filter_by(user_id=current_user.id)\

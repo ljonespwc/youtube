@@ -393,6 +393,14 @@ mark {
     animation: fadeOut 0.5s ease-in-out 4.5s forwards;
 }
 
+.alert-guidance-info {
+    animation: none;
+    background-color: #cce5ff;
+    /* Bootstrap info color */
+    border-color: #b8daff;
+    color: #004085;
+}
+
 .loading {
     padding: 20px;
     text-align: center;
