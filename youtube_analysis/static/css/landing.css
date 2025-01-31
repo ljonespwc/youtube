@@ -91,6 +91,84 @@
 }
 
 /*******************************
+ * Why Analyze Section
+ *******************************/
+.why-analyze-heading {
+    color: white;
+    font-size: 2rem;
+    margin-bottom: 2rem;
+    text-align: center;
+    font-weight: 600;
+}
+
+/* Update existing .why-analyze to add more top padding */
+.why-analyze {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(8px);
+    border-radius: 16px;
+    padding: 2.5rem 2rem;
+    /* Slightly more top padding */
+    max-width: 1000px;
+    margin: 3rem auto;
+}
+
+.why-analyze-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+}
+
+.why-analyze-card {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 1.5rem;
+    border-radius: 12px;
+    text-align: left;
+    transition: transform 0.2s ease;
+}
+
+.why-analyze-card:hover {
+    transform: translateY(-3px);
+}
+
+.why-card-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.why-icon {
+    font-size: 2rem;
+    margin-bottom: 0;
+}
+
+.why-analyze-card h4 {
+    color: #2c3e50;
+    font-size: 1.2rem;
+    margin: 0;
+    font-weight: 600;
+}
+
+.why-analyze-card p {
+    color: #666;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    margin: 0;
+}
+
+/* Make it responsive */
+@media (max-width: 768px) {
+    .why-analyze-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .why-analyze {
+        margin: 2rem 1rem;
+        padding: 1.5rem;
+    }
+}
+
+/*******************************
  * Landing Page - Sign In Card
  *******************************/
 .sign-in-card {
