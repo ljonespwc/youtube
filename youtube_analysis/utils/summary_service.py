@@ -3,6 +3,7 @@ import os
 from typing import List, Dict
 import time
 import random
+import json
 import numpy as np
 
 class SummaryService:
@@ -163,3 +164,80 @@ class SummaryService:
             time.sleep(0.5)
             
         return results
+    
+    def identify_cluster_relationships(self, clusters: List[Dict]) -> Dict:
+        """
+        Analyze clusters to identify hierarchical relationships.
+        Returns structured grouping data or None if analysis fails.
+        """
+        # Format clusters for analysis
+        cluster_data = [
+            {
+                'index': idx,
+                'summary': cluster['summary'],
+                'description': cluster['description'],
+                'size': cluster['size']
+            }
+            for idx, cluster in enumerate(clusters)
+        ]
+        
+        json_format = '''
+        {
+            "groups": [
+                {
+                    "parent_theme": "string",
+                    "theme_description": "string",
+                    "cluster_indices": [int]
+                }
+            ]
+        }
+        '''
+        
+        prompt = f"""As a thematic analysis expert, examine these comment clusters and identify ONLY strongly related groups.
+
+        REQUIREMENTS:
+        - Each cluster can only belong to ONE parent theme
+        - Parent themes must be distinctly different from each other
+        - Clusters in a group must share obvious thematic relationships
+        - Not every cluster needs to be in a group
+        - Only group clusters if the relationship is very clear
+        - Minimum 2 clusters per group, maximum 4
+        - Parent theme names should be broader than cluster names but still specific
+        
+        CLUSTERS TO ANALYZE:
+        {json.dumps(cluster_data, indent=2)}
+
+        RETURN ONLY VALID JSON IN THIS EXACT FORMAT:
+        {json_format}
+
+        Groups array may be empty if no clear relationships exist.
+        Each cluster index can appear only once across all groups."""
+
+        try:
+            response = self.client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {"role": "system", "content": "You are a thematic analysis expert. Respond only with valid JSON."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3,
+                response_format={ "type": "json_object" }
+            )
+            
+            # Parse and validate response
+            result = json.loads(response.choices[0].message.content)
+            
+            # Validate no duplicate cluster indices
+            used_indices = set()
+            for group in result.get('groups', []):
+                indices = set(group['cluster_indices'])
+                if indices & used_indices:  # Check for intersection
+                    print("Duplicate cluster indices found, discarding groups")
+                    return None
+                used_indices.update(indices)
+                
+            return result
+            
+        except Exception as e:
+            print(f"Error identifying cluster relationships: {e}")
+            return None

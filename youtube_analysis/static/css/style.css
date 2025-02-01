@@ -239,6 +239,40 @@ button:hover {
     border: 1px solid #e9ecef;
 }
 
+.cluster-group {
+    margin-bottom: 40px;
+}
+
+.cluster-group-header {
+    margin-bottom: 20px;
+}
+
+.cluster-group-header h2 {
+    color: #2c3e50;
+    font-size: 1.4em;
+    margin-bottom: 8px;
+}
+
+.cluster-group-description {
+    color: #666;
+    font-style: italic;
+    line-height: 1.4;
+}
+
+.cluster-group-contents {
+    margin-left: 25px;
+    padding-left: 15px;
+    border-left: 3px solid #e9ecef;
+}
+
+.nested-cluster {
+    margin-bottom: 15px;
+}
+
+.nested-cluster:last-child {
+    margin-bottom: 0;
+}
+
 /*******************************
  * Comments
  *******************************/

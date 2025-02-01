@@ -517,6 +517,39 @@ def get_clusters():
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
     
+@bp.route('/analyze_cluster_relationships', methods=['POST'])
+@login_required
+def analyze_cluster_relationships():
+    try:
+        # Get clusters data from request
+        clusters = request.json.get('clusters')
+        
+        if not clusters:
+            return jsonify({'error': 'No clusters provided'}), 400
+            
+        # Filter out small clusters before analysis
+        MIN_CLUSTER_SIZE = 6
+        significant_clusters = [
+            cluster for cluster in clusters 
+            if cluster['size'] >= MIN_CLUSTER_SIZE
+        ]
+        
+        if len(significant_clusters) < 2:
+            # Not enough significant clusters to form relationships
+            return jsonify({'groups': []})
+            
+        # Get relationships using SummaryService
+        relationships = summary_service.identify_cluster_relationships(significant_clusters)
+        
+        if relationships is None:
+            return jsonify({'groups': []})
+            
+        return jsonify(relationships)
+        
+    except Exception as e:
+        print(f"Error analyzing cluster relationships: {e}")
+        return jsonify({'error': str(e)}), 500
+    
 @bp.route('/process_progress/<video_id>')
 @login_required
 def process_progress(video_id):
