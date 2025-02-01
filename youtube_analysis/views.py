@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, jsonify, Response, current_app, send_file, flash, redirect, url_for
 from flask_login import login_required, current_user
-from .models import db, Video, Comment, VideoSnapshot, CommentCluster
+from .models import db, Video, Comment, VideoSnapshot, CommentCluster, ClusterGroup
 from .utils.youtube_service import get_all_comment_threads
 from .utils.summary_service import SummaryService
 from .utils.sentiment_service import SentimentService
@@ -397,7 +397,6 @@ def get_clusters():
         
         if existing_clusters:
             print("Using existing clusters")  # Debug
-            # Return existing clusters without regenerating
             clusters_list = [
                 {
                     'cluster': idx,
@@ -407,7 +406,7 @@ def get_clusters():
                             'text': comment.text,
                             'sentiment': comment.sentiment_score
                         } 
-                        for comment in snapshot.comments  # Changed
+                        for comment in snapshot.comments
                         if comment.comment_id in cluster.comment_ids
                     ],
                     'summary': cluster.summary,
@@ -416,12 +415,30 @@ def get_clusters():
                 for idx, cluster in enumerate(existing_clusters)
             ]
             
+            # Get existing groups
+            existing_groups = ClusterGroup.query.filter_by(snapshot_id=snapshot.id).all()
+            groups_data = [{
+                'parent_theme': group.parent_theme,
+                'theme_description': group.theme_description,
+                'cluster_indices': [
+                    idx for idx, cluster in enumerate(existing_clusters)
+                    if cluster.id in group.cluster_ids
+                ]
+            } for group in existing_groups]
+            
+            #LANCE
+            print("Retrieved stored relationships:")
+            for group in groups_data:
+                print(f"Parent theme: {group['parent_theme']}")
+                print(f"Clusters: {[existing_clusters[idx].summary for idx in group['cluster_indices']]}")
+            
             return jsonify({
                 'clusters': clusters_list,
                 'cluster_count': len(existing_clusters),
                 'total_comments': snapshot.processed_comments,
                 'snapshot_id': snapshot.id,
-                'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p')
+                'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p'),
+                'groups': groups_data  # Add groups to response
             })
 
         # Clear existing clusters for this snapshot
@@ -467,7 +484,7 @@ def get_clusters():
         for cluster_num, comments in groups.items():
             # Get comment IDs for this cluster
             cluster_comment_ids = [
-                c.comment_id for c in snapshot.comments  # Changed
+                c.comment_id for c in snapshot.comments
                 if c.text in comments
             ]
             
@@ -497,19 +514,53 @@ def get_clusters():
                     for comment in groups[idx]
                 ],
                 'summary': cluster.summary,
-                'description': cluster.description
+                'description': cluster.description,
+                'id': cluster.id  # Add this to track the original ID
             }
             for idx, cluster in enumerate(stored_clusters)
         ]
         
+        # Sort clusters by size
         clusters_list.sort(key=lambda x: x['size'], reverse=True)
+        
+        # After creating clusters_list, analyze and store relationships
+        relationships = summary_service.identify_cluster_relationships(clusters_list)
+        
+        # LANCE
+        if relationships and relationships.get('groups'):
+            print("Creating new relationships:")
+            for group in relationships['groups']:
+                print(f"Parent theme: {group['parent_theme']}")
+                print(f"Clusters: {[clusters_list[idx]['summary'] for idx in group['cluster_indices']]}")
+                
+                
+                # Use the IDs from the sorted clusters_list
+                cluster_ids = [
+                    clusters_list[idx]['id']  # Use the stored ID from sorted list
+                    for idx in group['cluster_indices']
+                ]
+                
+                cluster_group = ClusterGroup(
+                    id=str(uuid.uuid4()),
+                    snapshot_id=snapshot.id,
+                    parent_theme=group['parent_theme'],
+                    theme_description=group['theme_description'],
+                    cluster_ids=cluster_ids
+                )
+                db.session.add(cluster_group)
+                
+                # Add debug print for stored IDs
+                print(f"Storing cluster IDs: {cluster_ids}")
+                print(f"For summaries: {[clusters_list[idx]['summary'] for idx in group['cluster_indices']]}")
+            db.session.commit()
         
         return jsonify({
             'clusters': clusters_list,
             'cluster_count': n_clusters,
-            'total_comments': snapshot.processed_comments,  # Changed from len(comments)
+            'total_comments': snapshot.processed_comments,
             'snapshot_id': snapshot.id,
-            'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p')  # Added timestamp
+            'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p'),
+            'groups': relationships.get('groups', [])
         })
         
     except Exception as e:

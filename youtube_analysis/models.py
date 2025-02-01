@@ -72,3 +72,15 @@ class CommentCluster(db.Model):
     size = db.Column(db.Integer)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     comment_ids = db.Column(ARRAY(db.String))
+    
+class ClusterGroup(db.Model):
+    __tablename__ = 'cluster_groups'
+    id = db.Column(db.String(255), primary_key=True)
+    snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
+    parent_theme = db.Column(db.String(200))
+    theme_description = db.Column(db.Text)
+    cluster_ids = db.Column(ARRAY(db.String))  # Store IDs of related clusters
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Relationship
+    snapshot = db.relationship('VideoSnapshot', backref='cluster_groups', lazy=True)

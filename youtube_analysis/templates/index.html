@@ -537,8 +537,13 @@
 
                     const relationshipsData = await relationshipsResponse.json();
 
-                    // Render clusters with grouping
-                    renderGroupedClusters(displayedClusters, relationshipsData.groups, data.total_comments);
+                    // Render clusters with grouping if available
+                    if (data.groups && data.groups.length > 0) {
+                        renderGroupedClusters(displayedClusters, data.groups, data.total_comments);
+                    } else {
+                        renderStandardClusters(displayedClusters, data.total_comments);
+                    }
+
                 } catch (groupingError) {
                     console.log('Grouping failed, falling back to standard display:', groupingError);
                     renderStandardClusters(displayedClusters, data.total_comments);
@@ -550,6 +555,16 @@
         }
 
         function renderGroupedClusters(clusters, groups, totalComments) {
+
+            // LANCE
+            console.log("Rendering groups:", groups);
+            groups.forEach(group => {
+                console.log("Group:", {
+                    theme: group.parent_theme,
+                    clusters: group.cluster_indices.map(idx => clusters[idx].summary)
+                });
+            });
+
             const clustersDiv = document.getElementById('clusters_results');
             let usedClusterIndices = new Set();
             let html = '';
