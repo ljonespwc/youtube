@@ -201,7 +201,7 @@ class SummaryService:
         - Clusters in a group must share obvious thematic relationships
         - Not every cluster needs to be in a group
         - Only group clusters if the relationship is very clear
-        - Minimum 2 clusters per group, maximum 4
+        - Minimum 2 clusters per group, maximum 8
         - Parent theme names should be broader than cluster names but still specific
         
         CLUSTERS TO ANALYZE:
