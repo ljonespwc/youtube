@@ -11,7 +11,7 @@ class EmbeddingService:
             raise ValueError("OPENAI_API_KEY not found in environment variables")
         
         self.client = OpenAI(api_key=api_key)
-        self.model = "text-embedding-3-small"
+        self.model = "text-embedding-3-large"
         self.dimensions = 1536
         self.batch_size = 50
         self.max_text_length = 8000  # OpenAI's limit is 8191 tokens
