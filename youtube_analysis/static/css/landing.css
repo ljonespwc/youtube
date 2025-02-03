@@ -114,8 +114,11 @@
 
 .why-analyze-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 1.5rem;
+    max-width: 900px;
+    /* Slightly reduced from 1000px to keep proportions nice */
+    margin: 0 auto;
 }
 
 .why-analyze-card {
@@ -210,6 +213,26 @@
 /*******************************
  * Landing Page - Features Grid
  *******************************/
+ .features-intro {
+     max-width: 800px;
+     margin: 0 auto 4rem;
+     text-align: center;
+     padding: 0 1rem;
+ }
+
+ .features-intro h2 {
+     color: #2c3e50;
+     font-size: 2.2rem;
+     margin-bottom: 1.5rem;
+     font-weight: 600;
+ }
+
+ .features-intro p {
+     color: #666;
+     font-size: 1.2rem;
+     line-height: 1.6;
+ }
+
  .feature-header {
      display: flex;
      align-items: center;
