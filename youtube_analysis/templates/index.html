@@ -140,7 +140,8 @@
                 }
 
                 // Redirect with video ID parameter
-                window.location.href = `/?video_id=${state.currentVideoId}`;
+                const data = await response.json();
+                window.location.href = `/?video_id=${state.currentVideoId}&snapshot_id=${data.snapshot_id}`;
             } catch (error) {
                 console.error('Error creating new snapshot:', error);
             }
@@ -266,7 +267,7 @@
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: `video_id=${encodeURIComponent(videoId)}`
+                    body: `video_id=${encodeURIComponent(videoId)}${state.currentSnapshotId ? '&snapshot_id=' + encodeURIComponent(state.currentSnapshotId) : ''}`
                 });
 
                 const initData = await initResponse.json();
@@ -733,8 +734,11 @@
         document.addEventListener('DOMContentLoaded', function () {
             const urlParams = new URLSearchParams(window.location.search);
             const videoId = urlParams.get('video_id');
+            const snapshotId = urlParams.get('snapshot_id');
             if (videoId) {
                 document.getElementById('video_id').value = videoId;
+                state.currentVideoId = videoId;
+                state.currentSnapshotId = snapshotId;  // Make sure this is set
                 processVideo();
             }
         });

@@ -51,25 +51,52 @@ def index():
 @login_required
 def process_video():
     video_id = request.form.get('video_id')
+    snapshot_id = request.form.get('snapshot_id')  # Add this line
+    print(f"Process video request for video_id: {video_id}, snapshot_id: {snapshot_id}")
+    
     if not video_id:
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
-        # Get video and latest snapshot
+        # Get video and the specific snapshot requested
         video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
-        snapshot = VideoSnapshot.query.filter_by(
-            video_id=video_id,
-            user_id=current_user.id
-        ).order_by(VideoSnapshot.created_at.desc()).first()
+        
+        # If snapshot_id is provided, get that specific snapshot
+        if snapshot_id:
+            snapshot = VideoSnapshot.query.filter_by(
+                id=snapshot_id,
+                video_id=video_id,
+                user_id=current_user.id
+            ).first()
+            print(f"Found specific snapshot: {snapshot.id if snapshot else None}")
+        else:
+            # If no snapshot_id, get the latest one
+            snapshot = VideoSnapshot.query.filter_by(
+                video_id=video_id,
+                user_id=current_user.id
+            ).order_by(VideoSnapshot.created_at.desc()).first()
+            print(f"Found latest snapshot: {snapshot.id if snapshot else None}")
 
         # If we have both video and snapshot, and snapshot is unprocessed, continue with processing
         if video and snapshot and snapshot.processed_comments == 0:
+            # Get current comment count
+            video_details = api.get_video_by_id(
+                video_id=video_id,
+                parts=["statistics"]
+            )
+            comment_count = int(video_details.items[0].statistics.commentCount)
+            
+            # Update snapshot's total_comments if needed
+            if snapshot.total_comments == 0:
+                snapshot.total_comments = min(comment_count, current_app.config['MAX_COMMENTS_TO_PROCESS'])
+                db.session.commit()
+
             return jsonify({
                 'status': 'initiated',
                 'video_id': video_id,
                 'snapshot_id': snapshot.id,
                 'total_comments': snapshot.total_comments,
-                'will_be_capped': snapshot.total_comments > current_app.config['MAX_COMMENTS_TO_PROCESS']
+                'will_be_capped': comment_count > current_app.config['MAX_COMMENTS_TO_PROCESS']
             })
 
         # If we have both video and snapshot, and snapshot is processed, return success
@@ -374,7 +401,7 @@ def search_comments():
 def initialize_clustering():
     video_id = request.form.get('video_id')
     snapshot_id = request.form.get('snapshot_id')
-    print(f"Initializing clustering for video_id: {video_id}, snapshot_id: {snapshot_id}")
+    print(f"Received request for video_id: {video_id}, snapshot_id: {snapshot_id}")
     
     if not video_id or not snapshot_id:
         return jsonify({'error': 'Video ID and Snapshot ID are required'}), 400
@@ -845,12 +872,19 @@ def create_new_snapshot():
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
+        # Get video details to set initial total_comments
+        video_details = api.get_video_by_id(
+            video_id=video_id,
+            parts=["statistics"]
+        )
+        comment_count = int(video_details.items[0].statistics.commentCount)
+        
         # Create new snapshot
         snapshot = VideoSnapshot(
             id=str(uuid.uuid4()),
             video_id=video_id,
             user_id=current_user.id,
-            total_comments=0,
+            total_comments=min(comment_count, current_app.config['MAX_COMMENTS_TO_PROCESS']),
             processed_comments=0
         )
         db.session.add(snapshot)
