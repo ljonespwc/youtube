@@ -61,18 +61,17 @@
     <div class="sentiment-summary"></div>
 </div>
 
-<div class="sentiment-filter">
-    <label>Sort comments by:</label>
-    <select id="sentimentOrder" class="form-select">
-        <option value="intensity">Strongest Sentiment First</option>
-        <option value="pos-neg">Positive → Negative → Neutral</option>
-        <option value="neg-pos">Negative → Positive → Neutral</option>
-        <option value="no-neg">"Hater Filter" (Hide Negative Comments)</option>
-    </select>
-</div>
-
 <div class="cluster-section disabled">
     <h2>Comment Themes</h2>
+    <div class="sentiment-filter">
+        <label>Sort comments by:</label>
+        <select id="sentimentOrder" class="form-select">
+            <option value="intensity">Strongest Sentiment First</option>
+            <option value="pos-neg">Positive → Negative → Neutral</option>
+            <option value="neg-pos">Negative → Positive → Neutral</option>
+            <option value="no-neg">"Hater Filter" (Hide Negative Comments)</option>
+        </select>
+    </div>
     <div id="cluster_info"></div>
     <div id="clusters_results"></div>
 </div>
