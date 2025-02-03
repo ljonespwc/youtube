@@ -156,8 +156,8 @@
                 btn.disabled = true;
                 spinner.classList.remove('d-none');
 
-                // Open PDF in new tab
-                window.open(`/generate_pdf/${state.currentVideoId}`, '_blank');
+                // Open PDF in new tab with specific snapshot ID
+                window.open(`/generate_pdf/${state.currentVideoId}?snapshot_id=${state.currentSnapshotId}`, '_blank');
 
             } catch (error) {
                 console.error('Error generating PDF:', error);
@@ -182,7 +182,7 @@
             const summaryDiv = document.querySelector('.sentiment-summary');
 
             try {
-                const response = await fetch(`/get_sentiment_summary/${state.currentVideoId}`);
+                const response = await fetch(`/get_sentiment_summary/${state.currentVideoId}?snapshot_id=${state.currentSnapshotId}`);
                 const data = await response.json();
 
                 if (!response.ok) throw new Error(data.error || 'Failed to fetch sentiment');
