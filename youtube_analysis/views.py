@@ -963,7 +963,7 @@ def create_new_snapshot():
 def snapshots():
     guidance = get_user_guidance()
     if guidance == 'first_time':
-        flash('After creating your first snapshot, return here to view, compare, share, and archive your analyses. 👍', 'guidance-info')
+        flash('After creating your first snapshot, return here to view, compare, share, or delete your analyses. 👍', 'guidance-info')
     elif guidance == 'new_user':
         flash('✅ Once you have a second snapshot, use the checkboxes to select any two snapshots for quick side-by-side comparisons.', 'guidance-info')
     try:
@@ -1105,16 +1105,41 @@ def public_snapshot(share_id):
         # Get related data
         video = Video.query.get(snapshot.video_id)
         comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+        
+        # Get clusters and their groups
         clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id)\
             .filter(CommentCluster.size > 5)\
             .order_by(CommentCluster.size.desc())\
             .all()
             
+        cluster_groups = ClusterGroup.query.filter_by(snapshot_id=snapshot.id).all()
+        
+        # Organize clusters by groups
+        grouped_clusters = {}
+        ungrouped_clusters = []
+        
+        # Track which clusters are in groups
+        grouped_cluster_ids = set()
+        for group in cluster_groups:
+            grouped_clusters[group] = [
+                cluster for cluster in clusters 
+                if cluster.id in group.cluster_ids
+            ]
+            grouped_cluster_ids.update(group.cluster_ids)
+        
+        # Get ungrouped clusters
+        ungrouped_clusters = [
+            cluster for cluster in clusters 
+            if cluster.id not in grouped_cluster_ids
+        ]
+            
         snapshot_data = {
             'snapshot': snapshot,
             'video': video,
             'comments': comments,
-            'clusters': clusters
+            'clusters': clusters,
+            'grouped_clusters': grouped_clusters,
+            'ungrouped_clusters': ungrouped_clusters
         }
         
         return render_template('public_snapshot.html', snapshot=snapshot_data)

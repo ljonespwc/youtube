@@ -76,46 +76,94 @@
     <!-- Clusters Section -->
     <h4 class="shared-snapshot-section-header">Comment Themes</h4>
     <div class="shared-snapshot-clusters">
-        {% for cluster in snapshot.clusters %}
-        <div class="cluster">
-            <div class="cluster-header">
-                <div class="cluster-title">
-                    <h5>{{ cluster.summary }}</h5>
-                    <span class="cluster-size">
-                        {{ cluster.size }} comments
-                        ({{ '%.1f'|format(cluster.size / snapshot.comments|length * 100) }}% of total)
-                    </span>
-                </div>
+        <!-- Grouped Clusters -->
+        {% for group, clusters in snapshot.grouped_clusters.items() %}
+        <div class="cluster-group">
+            <div class="cluster-group-header">
+                <h2>{{ group.parent_theme }}</h2>
+                <div class="cluster-group-description">{{ group.theme_description }}</div>
             </div>
-            <div class="cluster-description">
-                {{ cluster.description }}
-            </div>
-            <div class="cluster-comments">
-                {% set cluster_comments = snapshot.comments|selectattr('comment_id', 'in', cluster.comment_ids)|list %}
-                {% set sorted_comments = cluster_comments|sort(attribute='sentiment_score')|list %}
+            <div class="cluster-group-contents">
+                {% for cluster in clusters %}
+                <div class="cluster nested-cluster">
+                    <div class="cluster-header">
+                        <div class="cluster-title">
+                            <h5>{{ cluster.summary }}</h5>
+                            <span class="cluster-size">
+                                {{ cluster.size }} comments
+                                ({{ '%.1f'|format(cluster.size / snapshot.comments|length * 100) }}% of total)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="cluster-description">
+                        {{ cluster.description }}
+                    </div>
+                    <div class="cluster-comments">
+                        {% set cluster_comments = snapshot.comments|selectattr('comment_id', 'in', cluster.comment_ids)|list
+                        %}
+                        {% set sorted_comments = cluster_comments|sort(attribute='sentiment_score')|list %}
 
-                {# First show negative comments #}
-                {% for comment in sorted_comments if comment.sentiment_score <= -0.1 %} <div class="comment negative-comment">
-                    {{ comment.text }}
-            </div>
-            {% endfor %}
+                        {# First show negative comments #}
+                        {% for comment in sorted_comments if comment.sentiment_score <= -0.1 %} <div
+                            class="comment negative-comment">
+                            {{ comment.text }}
+                    </div>
+                    {% endfor %}
 
-            {# Then show positive comments #}
-            {% for comment in sorted_comments if comment.sentiment_score >= 0.1 %}
-            <div class="comment positive-comment">
-                {{ comment.text }}
-            </div>
-            {% endfor %}
+                    {# Then show positive comments #}
+                    {% for comment in sorted_comments if comment.sentiment_score >= 0.1 %}
+                    <div class="comment positive-comment">
+                        {{ comment.text }}
+                    </div>
+                    {% endfor %}
 
-            {# Finally show neutral comments #}
-            {% for comment in sorted_comments if comment.sentiment_score > -0.1 and comment.sentiment_score < 0.1 %} <div
-                class="comment">
-                {{ comment.text }}
+                    {# Finally show neutral comments #}
+                    {% for comment in sorted_comments if comment.sentiment_score > -0.1 and comment.sentiment_score < 0.1 %}
+                        <div class="comment">
+                        {{ comment.text }}
                 </div>
                 {% endfor %}
-                </div>
+            </div>
         </div>
         {% endfor %}
+    </div>
+    </div>
+    {% endfor %}
+
+    <!-- Ungrouped Clusters -->
+    {% for cluster in snapshot.ungrouped_clusters %}
+    <div class="cluster">
+        <!-- Same cluster content as before -->
+        <div class="cluster-header">
+            <div class="cluster-title">
+                <h5>{{ cluster.summary }}</h5>
+                <span class="cluster-size">
+                    {{ cluster.size }} comments
+                    ({{ '%.1f'|format(cluster.size / snapshot.comments|length * 100) }}% of total)
+                </span>
+            </div>
+        </div>
+        <div class="cluster-description">
+            {{ cluster.description }}
+        </div>
+        <div class="cluster-comments">
+            {% set cluster_comments = snapshot.comments|selectattr('comment_id', 'in', cluster.comment_ids)|list %}
+            {% set sorted_comments = cluster_comments|sort(attribute='sentiment_score')|list %}
+
+            {# Show comments in sentiment order #}
+            {% for comment in sorted_comments if comment.sentiment_score <= -0.1 %} <div class="comment negative-comment">{{
+                comment.text }}</div>
+        {% endfor %}
+        {% for comment in sorted_comments if comment.sentiment_score >= 0.1 %}
+        <div class="comment positive-comment">{{ comment.text }}</div>
+        {% endfor %}
+        {% for comment in sorted_comments if comment.sentiment_score > -0.1 and comment.sentiment_score < 0.1 %} <div
+            class="comment">{{ comment.text }}
+    </div>
+    {% endfor %}
+    </div>
+    </div>
+    {% endfor %}
     </div>
 </div>
 {% endblock %}
