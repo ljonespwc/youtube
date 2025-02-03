@@ -486,7 +486,7 @@
             console.log('getClusters called with:', {
                 videoId: state.currentVideoId,
                 snapshotId: state.currentSnapshotId
-            }); // Debug log
+            });
 
             try {
                 // Show clustering progress
@@ -495,14 +495,15 @@
                 <div class="cluster-progress">
                     <div class="progress-message">
                         <div class="spinner"></div>
-                        <span>Analyzing comments and generating themes...</span>
+                        <span>Initializing cluster analysis...</span>
                     </div>
                 </div>
             `;
 
-                document.getElementById('clusters_results').innerHTML = ''; // Clear existing results
+                document.getElementById('clusters_results').innerHTML = '';
 
-                const response = await fetch('/get_clusters', {
+                // Step 1: Initialize Clustering
+                const initResponse = await fetch('/initialize_clustering', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
@@ -510,48 +511,116 @@
                     body: `video_id=${encodeURIComponent(state.currentVideoId)}&snapshot_id=${encodeURIComponent(state.currentSnapshotId)}`
                 });
 
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || 'Clustering failed');
+                const initData = await initResponse.json();
+                if (!initResponse.ok) throw new Error(initData.error || 'Clustering initialization failed');
 
-                // Filter clusters first
-                const MIN_CLUSTER_SIZE = 6;
-                const displayedClusters = data.clusters.filter(cluster => cluster.size >= MIN_CLUSTER_SIZE);
+                if (initData.status === 'completed') {
+                    // Display existing clusters
+                    await displayClusterResults(initData);
+                    return;
+                }
 
-                // Update info with accurate count
-                clusterInfo.innerHTML = `
-                    <div class="info-box">
-                        From ${data.total_comments.toLocaleString()} top-level comments across ${displayedClusters.length} themes
-                        <div class="snapshot-time">Processed on ${data.snapshot_created}</div>
-                    </div>
-                `;
+                // Step 2: Process Summaries in Batches
+                const BATCH_SIZE = 5;
+                const clusterIds = initData.cluster_ids;
+                let processedCount = 0;
 
-                // Get cluster relationships
-                try {
-                    const relationshipsResponse = await fetch('/analyze_cluster_relationships', {
+                for (let i = 0; i < clusterIds.length; i += BATCH_SIZE) {
+                    const batchIds = clusterIds.slice(i, i + BATCH_SIZE);
+
+                    // Update progress message
+                    clusterInfo.innerHTML = `
+                        <div class="cluster-progress">
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${Math.min(100, (processedCount / clusterIds.length * 100))}%">
+                                    <span class="progress-text">
+                                        ${Math.min(100, Math.round((processedCount / clusterIds.length) * 100))}%
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="processing-status">
+                                Generating summaries... ${processedCount} of ${clusterIds.length} clusters processed
+                            </div>
+                        </div>
+                    `;
+
+                    const formData = new FormData();
+                    formData.append('snapshot_id', state.currentSnapshotId);
+                    batchIds.forEach(id => formData.append('cluster_ids[]', id));
+
+                    const batchResponse = await fetch('/process_cluster_summaries', {
                         method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({ clusters: displayedClusters })
+                        body: formData
                     });
 
-                    const relationshipsData = await relationshipsResponse.json();
+                    const batchData = await batchResponse.json();
+                    if (!batchResponse.ok) throw new Error(batchData.error || 'Summary generation failed');
 
-                    // Render clusters with grouping if available
-                    if (data.groups && data.groups.length > 0) {
-                        renderGroupedClusters(displayedClusters, data.groups, data.total_comments);
-                    } else {
-                        renderStandardClusters(displayedClusters, data.total_comments);
-                    }
+                    processedCount += batchData.processed_count;
 
-                } catch (groupingError) {
-                    console.log('Grouping failed, falling back to standard display:', groupingError);
-                    renderStandardClusters(displayedClusters, data.total_comments);
+                    // Add small delay between batches
+                    await new Promise(resolve => setTimeout(resolve, 100));
                 }
+
+                // Step 3: Finalize Clustering
+                clusterInfo.innerHTML = `
+                <div class="cluster-progress">
+                    <div class="progress-message">
+                        <div class="spinner"></div>
+                        <span>Finalizing analysis...</span>
+                    </div>
+                </div>
+            `;
+
+                const finalResponse = await fetch('/finalize_clustering', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `snapshot_id=${encodeURIComponent(state.currentSnapshotId)}`
+                });
+
+                const finalData = await finalResponse.json();
+                if (!finalResponse.ok) throw new Error(finalData.error || 'Clustering finalization failed');
+
+                // Display Results
+                await displayClusterResults(finalData);
 
             } catch (error) {
                 showError('clusters_results', `Error: ${error.message}`);
             }
+        }
+
+        async function displayClusterResults(data) {
+            // Filter clusters first
+            const MIN_CLUSTER_SIZE = 6;
+            const displayedClusters = data.clusters.filter(cluster => cluster.size >= MIN_CLUSTER_SIZE);
+
+            // Update info with accurate count
+            const clusterInfo = document.getElementById('cluster_info');
+            clusterInfo.innerHTML = `
+            <div class="info-box">
+                From ${data.total_comments.toLocaleString()} top-level comments across ${displayedClusters.length} themes
+                <div class="snapshot-time">Processed on ${data.snapshot_created}</div>
+            </div>
+        `;
+
+            // Render clusters with grouping if available
+            if (data.groups && data.groups.length > 0) {
+                renderGroupedClusters(displayedClusters, data.groups, data.total_comments);
+            } else {
+                renderStandardClusters(displayedClusters, data.total_comments);
+            }
+
+            // Enable UI elements
+            document.querySelector('.search-section').classList.remove('disabled');
+            document.querySelector('.cluster-section').classList.remove('disabled');
+            document.querySelector('.sentiment-section').classList.remove('disabled');
+            document.querySelector('.action-buttons').classList.remove('disabled');
+            document.getElementById('downloadPdfBtn').disabled = false;
+
+            // Update sentiment summary
+            await updateSentimentSummary();
         }
 
         function renderGroupedClusters(clusters, groups, totalComments) {
