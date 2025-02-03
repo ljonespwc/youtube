@@ -61,6 +61,16 @@
     <div class="sentiment-summary"></div>
 </div>
 
+<div class="sentiment-filter">
+    <label>Sort comments by:</label>
+    <select id="sentimentOrder" class="form-select">
+        <option value="intensity">Strongest Sentiment First</option>
+        <option value="pos-neg">Positive → Negative → Neutral</option>
+        <option value="neg-pos">Negative → Positive → Neutral</option>
+        <option value="no-neg">"Hater Filter" (Hide Negative Comments)</option>
+    </select>
+</div>
+
 <div class="cluster-section disabled">
     <h2>Comment Themes</h2>
     <div id="cluster_info"></div>
@@ -75,7 +85,8 @@
             currentVideoId: null,
             currentSnapshotId: null,  // Add this
             embeddings: null,
-            comments: null
+            comments: null,
+            clusterData: new Map()  // Add this to store cluster comments
         };
 
         // Utility functions
@@ -674,8 +685,11 @@
         }
 
         function renderCluster(cluster, isNested, totalComments) {
+            // Store cluster comments in state
+            state.clusterData.set(cluster.summary, cluster.comments);
+
             return `
-            <div class="cluster ${isNested ? 'nested-cluster' : ''}">
+            <div class="cluster ${isNested ? 'nested-cluster' : ''}" data-cluster-id="${cluster.summary}">
                 <div class="cluster-header">
                     <div class="cluster-title">
                         <h3>${cluster.summary}</h3>
@@ -695,18 +709,70 @@
         `;
         }
 
-        function renderComments(comments) {
-            return comments
-                .sort((a, b) => {
-                    const getIntensity = (sentiment) => Math.abs(sentiment);
-                    return getIntensity(b.sentiment) - getIntensity(a.sentiment);
-                })
+        function renderComments(comments, sortOrder = localStorage.getItem('sentimentOrder') || 'intensity') {
+            let sortedComments = [...comments];
+
+            switch (sortOrder) {
+                case 'intensity':
+                    sortedComments.sort((a, b) => {
+                        const getIntensity = (sentiment) => Math.abs(sentiment);
+                        return getIntensity(b.sentiment) - getIntensity(a.sentiment);
+                    });
+                    break;
+                case 'pos-neg':
+                    sortedComments.sort((a, b) => {
+                        const getPriority = (sentiment) => {
+                            if (sentiment >= 0.1) return 0;    // Positive first
+                            if (sentiment <= -0.1) return 1;   // Negative second
+                            return 2;                          // Neutral last
+                        };
+                        return getPriority(a.sentiment) - getPriority(b.sentiment);
+                    });
+                    break;
+                case 'neg-pos':
+                    sortedComments.sort((a, b) => {
+                        const getPriority = (sentiment) => {
+                            if (sentiment <= -0.1) return 0;   // Negative first
+                            if (sentiment >= 0.1) return 1;    // Positive second
+                            return 2;                          // Neutral last
+                        };
+                        return getPriority(a.sentiment) - getPriority(b.sentiment);
+                    });
+                    break;
+                case 'no-neg':
+                    sortedComments = sortedComments.filter(comment => comment.sentiment > -0.1)
+                        .sort((a, b) => {
+                            if (a.sentiment >= 0.1 && b.sentiment >= 0.1) {
+                                return b.sentiment - a.sentiment;  // Sort positives by intensity
+                            }
+                            if (a.sentiment >= 0.1) return -1;    // Positive before neutral
+                            if (b.sentiment >= 0.1) return 1;
+                            return 0;                             // Keep neutral order
+                        });
+                    break;
+            }
+
+            return sortedComments
                 .map(comment => `
                 <div class="comment ${getSentimentClass(comment.sentiment)}">
                     ${comment.text}
                 </div>
             `).join('');
         }
+
+        // Update the event listener to use state data
+        sentimentOrder.addEventListener('change', function (e) {
+            const sortOrder = e.target.value;
+            localStorage.setItem('sentimentOrder', sortOrder);
+
+            // Re-render using stored state data
+            document.querySelectorAll('.cluster').forEach(clusterDiv => {
+                const clusterId = clusterDiv.dataset.clusterId;
+                const comments = state.clusterData.get(clusterId);
+                const commentsDiv = clusterDiv.querySelector('.cluster-comments');
+                commentsDiv.innerHTML = renderComments(comments, sortOrder);
+            });
+        });
 
         function renderStandardClusters(clusters, totalComments) {
             const clustersDiv = document.getElementById('clusters_results');
