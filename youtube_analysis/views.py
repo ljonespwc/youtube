@@ -917,10 +917,9 @@ def snapshots():
         video_data = []
         for video in videos:
             # Get unarchived snapshots
-            snapshots = VideoSnapshot.query.filter(
-                VideoSnapshot.video_id == video.video_id,
-                VideoSnapshot.user_id == current_user.id,
-                VideoSnapshot.is_archived == False
+            snapshots = VideoSnapshot.query.filter_by(
+                video_id=video.video_id,
+                user_id=current_user.id
             ).order_by(VideoSnapshot.created_at.desc()).all()
             
             # Only process videos with active snapshots
@@ -1066,9 +1065,9 @@ def public_snapshot(share_id):
         print(f"Error loading shared snapshot: {e}")
         return "Snapshot not found", 404
     
-@bp.route('/archive_snapshot/<snapshot_id>', methods=['POST'])
+@bp.route('/delete_snapshot/<snapshot_id>', methods=['POST'])
 @login_required
-def archive_snapshot(snapshot_id):
+def delete_snapshot(snapshot_id):
     try:
         snapshot = VideoSnapshot.query.filter_by(
             id=snapshot_id,
@@ -1078,20 +1077,25 @@ def archive_snapshot(snapshot_id):
         if not snapshot:
             return jsonify({'error': 'Snapshot not found'}), 404
             
-        snapshot.is_archived = True
+        # Delete related records first
+        ClusterGroup.query.filter_by(snapshot_id=snapshot.id).delete()
+        CommentCluster.query.filter_by(snapshot_id=snapshot.id).delete()
+        Comment.query.filter_by(snapshot_id=snapshot.id).delete()
+        
+        # Delete the snapshot
+        db.session.delete(snapshot)
         db.session.commit()
         
-        # Check if this was the last active snapshot for the video
-        active_snapshots = VideoSnapshot.query.filter_by(
+        # Check if this was the last snapshot for the video
+        remaining_snapshots = VideoSnapshot.query.filter_by(
             video_id=snapshot.video_id,
-            user_id=current_user.id,
-            is_archived=False
+            user_id=current_user.id
         ).count()
         
         return jsonify({
             'success': True,
             'video_id': snapshot.video_id,
-            'has_active_snapshots': active_snapshots > 0
+            'has_snapshots': remaining_snapshots > 0
         })
         
     except Exception as e:
