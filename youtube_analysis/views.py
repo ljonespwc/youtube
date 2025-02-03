@@ -644,7 +644,7 @@ def initialize_clustering():
         if not embeddings:
             return jsonify({'error': 'No valid embeddings found'}), 400
 
-        n_clusters = calculate_optimal_clusters(len(comments))
+        n_clusters = calculate_optimal_clusters(len(comments))  # Calculate optimal number
         embeddings_array = np.array(embeddings)
         groups, _ = compute_clusters(embeddings_array, all_comments, n_clusters)
 
@@ -673,7 +673,8 @@ def initialize_clustering():
             'status': 'initialized',
             'has_existing_clusters': False,
             'cluster_count': len(stored_clusters),
-            'cluster_ids': [c.id for c in stored_clusters]
+            'cluster_ids': [c.id for c in stored_clusters],
+            'n_clusters': n_clusters  # Add this
         })
 
     except Exception as e:
@@ -771,6 +772,9 @@ def finalize_clustering():
         # Generate relationships
         relationships = summary_service.identify_cluster_relationships(clusters_list)
         
+        # Initialize empty groups list
+        groups_data = []
+        
         if relationships and relationships.get('groups'):
             # Store relationships
             for group in relationships['groups']:
@@ -787,17 +791,19 @@ def finalize_clustering():
                     cluster_ids=cluster_ids
                 )
                 db.session.add(cluster_group)
-                
+            
             db.session.commit()
+            groups_data = relationships.get('groups', [])
         
-        # Return complete data matching the format expected by displayClusterResults
+        # Return complete data
         return jsonify({
             'status': 'completed',
             'clusters': clusters_list,
-            'groups': relationships.get('groups', []),
+            'groups': groups_data,  # Use our initialized empty list if no relationships
             'total_comments': snapshot.processed_comments,
             'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p'),
-            'snapshot_id': snapshot_id
+            'snapshot_id': snapshot_id,
+            'cluster_count': len(clusters_list)  # Add this
         })
         
     except Exception as e:
