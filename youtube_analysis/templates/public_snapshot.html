@@ -75,6 +75,19 @@
 
     <!-- Clusters Section -->
     <h4 class="shared-snapshot-section-header">Comment Themes</h4>
+    <div class="shared-snapshot-card">
+        <div class="stats-and-filter">
+            <div class="sentiment-filter">
+                <label>Sort by:</label>
+                <select id="sentimentOrder" class="form-select form-select-sm">
+                    <option value="intensity">Strongest Sentiment First</option>
+                    <option value="pos-neg">Positive → Negative → Neutral</option>
+                    <option value="neg-pos">Negative → Positive → Neutral</option>
+                    <option value="no-neg">Hide Negative Comments</option>
+                </select>
+            </div>
+        </div>
+    </div>
     <div class="shared-snapshot-clusters">
         <!-- Grouped Clusters -->
         {% for group, clusters in snapshot.grouped_clusters.items() %}
@@ -256,5 +269,83 @@
             document.getElementById('search_results').innerHTML = '';
         }
     });
+
+    // Add state management for comments
+    const clusterData = new Map();
+
+    // Initialize cluster data when page loads
+    document.querySelectorAll('.cluster').forEach(clusterDiv => {
+        const comments = Array.from(clusterDiv.querySelectorAll('.cluster-comments .comment')).map(comment => ({
+            text: comment.textContent.trim(),
+            sentiment: comment.classList.contains('positive-comment') ? 1 :
+                comment.classList.contains('negative-comment') ? -1 : 0
+        }));
+        clusterData.set(clusterDiv.querySelector('.cluster-title h5').textContent, comments);
+    });
+
+    function renderComments(comments, sortOrder = 'intensity') {
+        let sortedComments = [...comments];
+
+        switch (sortOrder) {
+            case 'intensity':
+                sortedComments.sort((a, b) => {
+                    const getIntensity = (sentiment) => Math.abs(sentiment);
+                    return getIntensity(b.sentiment) - getIntensity(a.sentiment);
+                });
+                break;
+            case 'pos-neg':
+                sortedComments.sort((a, b) => {
+                    const getPriority = (sentiment) => {
+                        if (sentiment >= 0.1) return 0;    // Positive first
+                        if (sentiment <= -0.1) return 1;   // Negative second
+                        return 2;                          // Neutral last
+                    };
+                    return getPriority(a.sentiment) - getPriority(b.sentiment);
+                });
+                break;
+            case 'neg-pos':
+                sortedComments.sort((a, b) => {
+                    const getPriority = (sentiment) => {
+                        if (sentiment <= -0.1) return 0;   // Negative first
+                        if (sentiment >= 0.1) return 1;    // Positive second
+                        return 2;                          // Neutral last
+                    };
+                    return getPriority(a.sentiment) - getPriority(b.sentiment);
+                });
+                break;
+            case 'no-neg':
+                sortedComments = sortedComments.filter(comment => comment.sentiment > -0.1)
+                    .sort((a, b) => {
+                        if (a.sentiment >= 0.1 && b.sentiment >= 0.1) {
+                            return b.sentiment - a.sentiment;
+                        }
+                        if (a.sentiment >= 0.1) return -1;
+                        if (b.sentiment >= 0.1) return 1;
+                        return 0;
+                    });
+                break;
+        }
+
+        return sortedComments
+            .map(comment => `
+            <div class="comment ${getSentimentClass(comment.sentiment)}">
+                ${comment.text}
+            </div>
+        `).join('');
+    }
+
+    // Add event listener for filter changes
+    document.getElementById('sentimentOrder').addEventListener('change', function (e) {
+        const sortOrder = e.target.value;
+
+        // Re-render all cluster comments
+        document.querySelectorAll('.cluster').forEach(clusterDiv => {
+            const clusterId = clusterDiv.querySelector('.cluster-title h5').textContent;
+            const comments = clusterData.get(clusterId);
+            const commentsDiv = clusterDiv.querySelector('.cluster-comments');
+            commentsDiv.innerHTML = renderComments(comments, sortOrder);
+        });
+    });
+
 </script>
 {% endblock %}
