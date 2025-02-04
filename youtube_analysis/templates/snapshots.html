@@ -3,6 +3,19 @@
 {% block title %}Snapshot History{% endblock %}
 
 {% block content %}
+{% if not current_user.is_admin %}
+    {% if current_user.snapshots_remaining > 0 %}
+    <div class="alert alert-info">
+        You have {{ current_user.snapshots_remaining }} snapshot{{ 's' if current_user.snapshots_remaining != 1 }}
+        remaining.
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        You have reached your snapshot limit. Please contact support for more snapshots.
+    </div>
+    {% endif %}
+{% endif %}
+
 <div class="snapshots-container">
     <div class="header-section">
         <h1>Your Snapshots</h1>

@@ -3,6 +3,28 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
+{% if not current_user.is_admin %}
+    {% if current_user.snapshots_remaining > 0 %}
+    <div class="alert alert-info">
+        You have {{ current_user.snapshots_remaining }} snapshot{{ 's' if current_user.snapshots_remaining != 1 }}
+        remaining.
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        You have reached your snapshot limit. Please contact support for more snapshots.
+    </div>
+    <!-- Disable the process video button when limit reached -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelector('button[onclick="processVideo()"]').disabled = true;
+            if (document.querySelector('.new-snapshot-btn')) {
+                document.querySelector('.new-snapshot-btn').disabled = true;
+            }
+        });
+    </script>
+    {% endif %}
+{% endif %}
+
 <div class="container">
     <div class="row justify-content-center">
         <div class="col-md-8 text-center">

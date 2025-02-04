@@ -58,6 +58,23 @@ def process_video():
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
+        # If snapshot_id is provided, we're viewing existing snapshot - skip limit check
+        if snapshot_id:
+            snapshot = VideoSnapshot.query.filter_by(
+                id=snapshot_id,
+                video_id=video_id,
+                user_id=current_user.id
+            ).first()
+        else:
+            # Only check limit for new snapshots
+            if not current_user.is_admin:
+                if current_user.snapshots_created >= current_user.max_snapshots:
+                    return jsonify({
+                        'error': 'Snapshot limit reached. Please contact support for more snapshots.'
+                    }), 403
+                current_user.snapshots_created += 1
+                db.session.commit()
+        
         # Get video and the specific snapshot requested
         video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
         
@@ -932,6 +949,14 @@ def create_new_snapshot():
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
+        if not current_user.is_admin:
+            if current_user.snapshots_created >= current_user.max_snapshots:
+                return jsonify({
+                    'error': 'Snapshot limit reached. Please contact support for more snapshots.'
+                }), 403
+            current_user.snapshots_created += 1
+            db.session.commit()
+
         # Get video details to set initial total_comments
         video_details = api.get_video_by_id(
             video_id=video_id,

@@ -45,7 +45,7 @@ class SummaryService:
                         {"role": "user", "content": prompt}
                     ],
                     max_tokens=100,
-                    temperature=0.4
+                    temperature=0.3
                 )
                 
                 description = response.choices[0].message.content.strip()
@@ -112,7 +112,7 @@ class SummaryService:
                         {"role": "user", "content": prompt}
                     ],
                     max_tokens=20,
-                    temperature=0.4  # Slightly lower for more consistency
+                    temperature=0.2  # Slightly lower for more consistency
                 )
                 
                 summary = response.choices[0].message.content.strip()
@@ -195,13 +195,16 @@ class SummaryService:
         
         prompt = f"""As a thematic analysis expert, examine these comment clusters and identify ONLY strongly related groups.
 
+        STRUCTURE:
+        - Identify the strongest thematic relationships between clusters
+        - Assign each cluster to AT MOST one parent theme
+        - Focus on clear, obvious relationships only
+
         REQUIREMENTS:
-        - Each cluster can only belong to ONE parent theme
-        - Parent themes must be distinctly different from each other
-        - Clusters in a group must share obvious thematic relationships
-        - Not every cluster needs to be in a group
-        - Only group clusters if the relationship is very clear
-        - Minimum 2 clusters per group, maximum 8
+        - Each cluster belongs to ONE parent theme maximum
+        - 2-8 clusters per group
+        - Parent themes must be distinctly different
+        - Not every cluster needs a group
         - Parent theme names should be broader than cluster names but still specific
         
         CLUSTERS TO ANALYZE:
@@ -226,16 +229,25 @@ class SummaryService:
             
             # Parse and validate response
             result = json.loads(response.choices[0].message.content)
-            
-            # Validate no duplicate cluster indices
+
+            # Handle duplicate indices by keeping first occurrence
             used_indices = set()
+            valid_groups = []
+
             for group in result.get('groups', []):
-                indices = set(group['cluster_indices'])
-                if indices & used_indices:  # Check for intersection
-                    print("Duplicate cluster indices found, discarding groups")
-                    return None
-                used_indices.update(indices)
+                # Get indices that haven't been used yet
+                new_indices = set(group['cluster_indices']) - used_indices
                 
+                # If we still have enough clusters for a valid group (minimum 2)
+                if len(new_indices) >= 2:
+                    # Update the group to only use unused indices
+                    group['cluster_indices'] = list(new_indices)
+                    valid_groups.append(group)
+                    used_indices.update(new_indices)
+
+            # Replace original groups with validated ones
+            result['groups'] = valid_groups
+
             return result
             
         except Exception as e:

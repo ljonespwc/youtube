@@ -12,8 +12,22 @@ class User(UserMixin, db.Model):
     profile_pic = db.Column(db.String(200), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_login = db.Column(db.DateTime, default=datetime.utcnow)
-    # Relationship to videos
+    max_snapshots = db.Column(db.Integer, default=5)
+    role = db.Column(db.String(10), nullable=True, default='user')
+    snapshots_created = db.Column(db.Integer, default=0)
     videos = db.relationship('Video', backref='user', lazy=True)
+    
+    @property
+    def is_admin(self):
+        """Check if user has admin role"""
+        return self.role == 'admin'
+    
+    @property
+    def snapshots_remaining(self):
+        """Calculate remaining snapshots dynamically, unlimited for admins"""
+        if self.is_admin:
+            return float('inf')
+        return max(0, self.max_snapshots - self.snapshots_created)
 
 class Video(db.Model):
     __tablename__ = 'videos'
@@ -21,7 +35,6 @@ class Video(db.Model):
     title = db.Column(db.String(200))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     comments = db.relationship('Comment', backref='video', lazy=True)
-    # Add user relationship
     user_id = db.Column(db.String(255), db.ForeignKey('users.id'), nullable=False)
 
 class Comment(db.Model):
@@ -41,9 +54,9 @@ class Comment(db.Model):
     def sentiment_category(self):
         if self.sentiment_score is None:
             return 'neutral'
-        if self.sentiment_score >= 0.1:  # Adjust these thresholds
+        if self.sentiment_score >= 0.1:
             return 'positive'
-        if self.sentiment_score <= -0.1:  # Adjust these thresholds
+        if self.sentiment_score <= -0.1:
             return 'negative'
         return 'neutral'
 
@@ -81,6 +94,4 @@ class ClusterGroup(db.Model):
     theme_description = db.Column(db.Text)
     cluster_ids = db.Column(ARRAY(db.String))  # Store IDs of related clusters
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-
-    # Relationship
     snapshot = db.relationship('VideoSnapshot', backref='cluster_groups', lazy=True)
