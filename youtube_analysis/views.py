@@ -117,14 +117,16 @@ def process_video():
 
             # Get comment count from video statistics
             comment_count = int(video_details.items[0].statistics.commentCount)
+            max_allowed = current_app.config.get('MAX_COMMENTS_ALLOWED')
+            max_process = current_app.config.get('MAX_COMMENTS_TO_PROCESS')
 
-            # Check if comments exceed hard limit
-            if comment_count > current_app.config['MAX_COMMENTS_TO_PROCESS']:
+            # Check if comments exceed absolute limit BEFORE creating records
+            if comment_count > max_allowed:
                 return jsonify({
-                    'error': f'This video has {comment_count:,} total comments (including replies). We can analyze up to {current_app.config["MAX_COMMENTS_TO_PROCESS"]:,} top-level comments.'
+                    'error': f'This video has {comment_count:,} total comments (including replies). We cannot process videos with more than {max_allowed:,} comments.'
                 }), 400
 
-            # Create video record
+            # Only create records if within allowed limit
             video = Video(
                 video_id=video_id,
                 title=video_details.items[0].snippet.title,
@@ -132,12 +134,11 @@ def process_video():
             )
             db.session.add(video)
             
-            # Create snapshot record
             snapshot = VideoSnapshot(
                 id=str(uuid.uuid4()),
                 video_id=video_id,
                 user_id=current_user.id,
-                total_comments=min(comment_count, current_app.config['MAX_COMMENTS_TO_PROCESS']),
+                total_comments=min(comment_count, max_process),
                 processed_comments=0
             )
             db.session.add(snapshot)
@@ -149,7 +150,8 @@ def process_video():
                 'video_id': video_id,
                 'snapshot_id': snapshot.id,
                 'total_comments': comment_count,
-                'will_be_capped': comment_count > current_app.config['MAX_COMMENTS_TO_PROCESS']
+                'will_be_capped': comment_count > max_process,
+                'max_comments': max_process  # Add this
             })
 
         except Exception as e:

@@ -320,7 +320,7 @@
                     const warningDiv = document.createElement('div');
                     warningDiv.className = 'alert alert-warning alert-dismissible fade show';
                     warningDiv.innerHTML = `
-                        This video has ${initData.total_comments.toLocaleString()} total comments (including replies). Analysis will be capped at ${current_app.config['MAX_COMMENTS_TO_PROCESS'].toLocaleString()} top-level comments.
+                        This video has ${initData.total_comments.toLocaleString()} total comments (including replies). Analysis will be capped at ${initData.max_comments.toLocaleString()} top-level comments.
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     `;
                     document.querySelector('.container').insertBefore(warningDiv, document.querySelector('.input-group'));

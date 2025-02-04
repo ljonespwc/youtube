@@ -15,4 +15,4 @@ class Config:
     GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID')
     GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET')
     MAX_COMMENTS_TO_PROCESS = 1000  # Processing cap
-    MAX_COMMENTS_ALLOWED = 10000    # Hard limit for accepting videos
+    MAX_COMMENTS_ALLOWED = 5000    # Hard limit for accepting videos
