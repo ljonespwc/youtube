@@ -98,7 +98,13 @@ patterns.{% endblock %}
         {% for group, clusters in snapshot.grouped_clusters.items() %}
         <div class="cluster-group">
             <div class="cluster-group-header">
-                <h2>{{ group.parent_theme }}</h2>
+                <h2>{{ group.parent_theme }}
+                    <span class="group-size">
+                        {% set group_comment_count = snapshot.grouped_clusters[group]|sum(attribute='size') %}
+                        {{ group_comment_count }} comments
+                        ({{ '%.1f'|format(group_comment_count / snapshot.comments|length * 100) }}%)
+                    </span>
+                </h2>
                 <div class="cluster-group-description">{{ group.theme_description }}</div>
             </div>
             <div class="cluster-group-contents">

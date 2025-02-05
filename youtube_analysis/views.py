@@ -1141,6 +1141,15 @@ def public_snapshot(share_id):
             
         cluster_groups = ClusterGroup.query.filter_by(snapshot_id=snapshot.id).all()
         
+        # Sort groups by total comment count before organizing them
+        cluster_groups.sort(
+            key=lambda group: sum(
+                cluster.size for cluster in clusters 
+                if cluster.id in group.cluster_ids
+            ),
+            reverse=True
+        )
+        
         # Organize clusters by groups
         grouped_clusters = {}
         ungrouped_clusters = []
