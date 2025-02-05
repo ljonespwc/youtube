@@ -24,6 +24,15 @@
 </head>
 
 <body>
+    <!-- Add this header -->
+    <div class="container-fluid bg-dark text-light py-2 mb-4">
+        <div class="container d-flex justify-content-between align-items-center">
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm">
+                Create Your Own Video Analysis
+            </a>
+        </div>
+    </div>
+
     <!-- Main Content -->
     <div class="container">
         {% block content %}{% endblock %}
