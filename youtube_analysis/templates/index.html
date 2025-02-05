@@ -657,8 +657,6 @@
         }
 
         function renderGroupedClusters(clusters, groups, totalComments) {
-
-            // LANCE
             console.log("Rendering groups:", groups);
             groups.forEach(group => {
                 console.log("Group:", {
@@ -667,19 +665,36 @@
                 });
             });
 
+            // Sort groups by total comment count before rendering
+            groups.sort((a, b) => {
+                const totalA = a.cluster_indices.reduce((sum, index) => sum + clusters[index].size, 0);
+                const totalB = b.cluster_indices.reduce((sum, index) => sum + clusters[index].size, 0);
+                return totalB - totalA; // Descending order (largest first)
+            });
+
             const clustersDiv = document.getElementById('clusters_results');
             let usedClusterIndices = new Set();
             let html = '';
 
             // First render grouped clusters
             groups.forEach(group => {
+                // Calculate total comments for this group
+                const groupCommentCount = group.cluster_indices.reduce((sum, index) => {
+                    return sum + clusters[index].size;
+                }, 0);
+
                 html += `
-                <div class="cluster-group">
-                    <div class="cluster-group-header">
-                        <h2>${group.parent_theme}</h2>
-                        <div class="cluster-group-description">${group.theme_description}</div>
-                    </div>
-                    <div class="cluster-group-contents">
+            <div class="cluster-group">
+                <div class="cluster-group-header">
+                    <h2>${group.parent_theme}
+                        <span class="group-size">
+                            ${groupCommentCount} comments 
+                            (${((groupCommentCount / totalComments) * 100).toFixed(1)}%)
+                        </span>
+                    </h2>
+                    <div class="cluster-group-description">${group.theme_description}</div>
+                </div>
+                <div class="cluster-group-contents">
             `;
 
                 // Add child clusters
@@ -690,9 +705,9 @@
                 });
 
                 html += `
-                    </div>
                 </div>
-            `;
+            </div>
+        `;
             });
 
             // Then render ungrouped clusters

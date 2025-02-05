@@ -257,6 +257,19 @@ button:hover {
     border: 1px solid #e9ecef;
 }
 
+.group-size {
+    display: inline-block;
+    background: #e9ecef;
+    padding: 4px 12px;
+    border-radius: 12px;
+    color: #666;
+    font-size: 0.9em;
+    font-weight: 500;
+    margin-left: 12px;
+    position: relative;
+    top: -2px;
+}
+
 .cluster-group {
     margin-bottom: 40px;
 }
