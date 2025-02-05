@@ -85,7 +85,7 @@ patterns.{% endblock %}
             <div class="sentiment-filter">
                 <label>Sort by:</label>
                 <select id="sentimentOrder" class="form-select form-select-sm">
-                    <option value="intensity">Strongest Sentiment First</option>
+                    <option value="intensity" selected>Strongest Sentiment First</option>
                     <option value="pos-neg">Positive → Negative → Neutral</option>
                     <option value="neg-pos">Negative → Positive → Neutral</option>
                     <option value="no-neg">Hide Negative Comments</option>
@@ -125,34 +125,28 @@ patterns.{% endblock %}
                     <div class="cluster-comments">
                         {% set cluster_comments = snapshot.comments|selectattr('comment_id', 'in', cluster.comment_ids)|list
                         %}
-                        {% set sorted_comments = cluster_comments|sort(attribute='sentiment_score')|list %}
 
-                        {# First show negative comments #}
-                        {% for comment in sorted_comments if comment.sentiment_score <= -0.1 %} <div
-                            class="comment negative-comment">
+                        {# Show all comments sorted by intensity #}
+                        {% for comment in cluster_comments %}
+                        <div
+                            class="comment {% if comment.sentiment_score >= 0.1 %}positive-comment{% elif comment.sentiment_score <= -0.1 %}negative-comment{% endif %}">
+                            {{ comment.text }}
+                        </div>
+                        {% endfor %}
+
+                        {# Show neutral comments #}
+                        {% for comment in cluster_comments if comment.sentiment_score > -0.1 and comment.sentiment_score <
+                            0.1 %} <div class="comment">
                             {{ comment.text }}
                     </div>
                     {% endfor %}
-
-                    {# Then show positive comments #}
-                    {% for comment in sorted_comments if comment.sentiment_score >= 0.1 %}
-                    <div class="comment positive-comment">
-                        {{ comment.text }}
-                    </div>
-                    {% endfor %}
-
-                    {# Finally show neutral comments #}
-                    {% for comment in sorted_comments if comment.sentiment_score > -0.1 and comment.sentiment_score < 0.1 %}
-                        <div class="comment">
-                        {{ comment.text }}
                 </div>
-                {% endfor %}
             </div>
+            {% endfor %}
         </div>
-        {% endfor %}
-    </div>
     </div>
     {% endfor %}
+    </div>
 
     <!-- Ungrouped Clusters -->
     {% for cluster in snapshot.ungrouped_clusters %}
