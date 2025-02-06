@@ -44,7 +44,7 @@ def index():
     if guidance == 'first_time':
         flash('👋 Enter a YouTube video URL or ID to create for first snapshot.', 'guidance-info')
     elif guidance == 'new_user':
-        flash('✅ Now create a second snapshot! It could be the same video, another video of yours, or someone else''s video entirely.', 'guidance-info')
+        flash('✅ Now create a second snapshot! It could be for the same video (use the button below), <a href="/">another video of yours, or someone else\'s video</a> entirely.', 'guidance-info')
     return render_template('index.html')
 
 @bp.route('/process_video', methods=['POST'])

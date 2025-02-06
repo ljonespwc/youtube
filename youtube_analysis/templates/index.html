@@ -84,9 +84,11 @@
 </div>
 
 <!-- Theme Distribution Section -->
-<h2 class="shared-snapshot-section-header">Theme Distribution</h2>
-<div class="shared-snapshot-card chart-container">
-    <canvas id="clusterDistribution"></canvas>
+<div class="theme-distribution-section disabled">
+    <h2 class="shared-snapshot-section-header">Theme Distribution</h2>
+    <div class="shared-snapshot-card chart-container">
+        <canvas id="clusterDistribution"></canvas>
+    </div>
 </div>
 
 <div class="cluster-section disabled">
@@ -334,6 +336,7 @@
                     document.querySelector('.search-section').classList.remove('disabled');
                     document.querySelector('.cluster-section').classList.remove('disabled');
                     document.querySelector('.sentiment-section').classList.remove('disabled');
+                    document.querySelector('.theme-distribution-section').classList.remove('disabled');
                     document.querySelector('.action-buttons').classList.remove('disabled');
                     document.getElementById('downloadPdfBtn').disabled = false;
 
@@ -398,6 +401,7 @@
                         document.querySelector('.search-section').classList.remove('disabled');
                         document.querySelector('.cluster-section').classList.remove('disabled');
                         document.querySelector('.sentiment-section').classList.remove('disabled');
+                        document.querySelector('.theme-distribution-section').classList.remove('disabled');
                         document.querySelector('.action-buttons').classList.remove('disabled');
                         document.getElementById('downloadPdfBtn').disabled = false;
 
@@ -655,9 +659,9 @@
             document.querySelector('.search-section').classList.remove('disabled');
             document.querySelector('.cluster-section').classList.remove('disabled');
             document.querySelector('.sentiment-section').classList.remove('disabled');
+            document.querySelector('.theme-distribution-section').classList.remove('disabled');
             document.querySelector('.action-buttons').classList.remove('disabled');
             document.getElementById('downloadPdfBtn').disabled = false;
-            document.querySelector('.shared-snapshot-card').classList.remove('disabled');
 
             // Update sentiment summary
             await updateSentimentSummary();
