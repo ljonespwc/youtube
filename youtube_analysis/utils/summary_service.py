@@ -21,8 +21,20 @@ class SummaryService:
         Your labels are always 3-5 words, capture the essence of the discussion, and use active language.
         You focus on the main theme, sentiment, and any consensus among comments."""
         
-        self.DESCRIPTION_PROMPT = """You are a skilled analyst who explains comment themes.
-        Provide a single, clear sentence that explains the main discussion points and sentiment."""
+        self.DESCRIPTION_PROMPT = """You are a skilled analyst who creates concise theme descriptions.
+        REQUIREMENTS:
+        - One clear sentence only
+        - Focus on the strongest/main topic
+        - State the dominant sentiment
+        - No lists or multiple ideas
+        - No comma-separated clauses
+        - Maximum 20 words
+
+        Example good descriptions:
+        "Users express strong enthusiasm for the host's interview style and deep questioning."
+        "Viewers criticize frequent interruptions that disrupt the conversation flow."
+        "Comments reflect deep appreciation for the scientific explanations provided."
+        """
 
     def create_description(self, comments: List[str], cluster_size: int) -> str:
         """Generate a one-sentence description for a cluster."""
@@ -45,7 +57,7 @@ class SummaryService:
                         {"role": "user", "content": prompt}
                     ],
                     max_tokens=100,
-                    temperature=0.3
+                    temperature=0.1
                 )
                 
                 description = response.choices[0].message.content.strip()
@@ -112,7 +124,7 @@ class SummaryService:
                         {"role": "user", "content": prompt}
                     ],
                     max_tokens=20,
-                    temperature=0.2  # Slightly lower for more consistency
+                    temperature=0.1
                 )
                 
                 summary = response.choices[0].message.content.strip()
@@ -223,7 +235,7 @@ class SummaryService:
                     {"role": "system", "content": "You are a thematic analysis expert. Respond only with valid JSON."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.3,
+                temperature=0.1,
                 response_format={ "type": "json_object" }
             )
             
