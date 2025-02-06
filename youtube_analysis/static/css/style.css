@@ -737,6 +737,21 @@ mark {
     margin-bottom: 20px;
 }
 
+/* Special handling for cards containing charts */
+.shared-snapshot-card.chart-container {
+    min-height: 400px;
+}
+
+.shared-snapshot-card.chart-container canvas {
+    min-height: 300px;
+    max-height: 500px;
+}
+
+#clusterDistribution {
+    width: 100% !important;
+    height: 360px !important;
+}
+
 .shared-snapshot-clusters {
     display: flex;
     flex-direction: column;

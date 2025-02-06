@@ -83,6 +83,12 @@
     <div class="sentiment-summary"></div>
 </div>
 
+<!-- Theme Distribution Section -->
+<h2 class="shared-snapshot-section-header">Theme Distribution</h2>
+<div class="shared-snapshot-card chart-container">
+    <canvas id="clusterDistribution"></canvas>
+</div>
+
 <div class="cluster-section disabled">
     <h2>Comment Themes</h2>
     <div class="sentiment-filter">
@@ -651,9 +657,13 @@
             document.querySelector('.sentiment-section').classList.remove('disabled');
             document.querySelector('.action-buttons').classList.remove('disabled');
             document.getElementById('downloadPdfBtn').disabled = false;
+            document.querySelector('.shared-snapshot-card').classList.remove('disabled');
 
             // Update sentiment summary
             await updateSentimentSummary();
+
+            // Add this line:
+            initializeClusterChart();
         }
 
         function renderGroupedClusters(clusters, groups, totalComments) {
@@ -815,6 +825,167 @@
             clustersDiv.innerHTML = clusters
                 .map(cluster => renderCluster(cluster, false, totalComments))
                 .join('');
+        }
+
+        function initializeClusterChart() {
+            const clustersDiv = document.getElementById('clusters_results');
+            if (!clustersDiv || !clustersDiv.innerHTML.trim()) {
+                console.log('No cluster data available yet');
+                return;
+            }
+
+            // Get data from existing DOM elements
+            const data = {
+                labels: [],
+                percentages: [],
+                descriptions: [],
+                colors: []
+            };
+
+            try {
+                // Get parent cluster data
+                document.querySelectorAll('.cluster-group-header').forEach(header => {
+                    const h2 = header.querySelector('h2');
+                    const description = header.querySelector('.cluster-group-description');
+                    const groupSize = header.querySelector('.group-size');
+
+                    if (h2 && description && groupSize) {
+                        const theme = h2.childNodes[0].textContent.trim();
+                        const desc = description.textContent.trim();
+                        const match = groupSize.textContent.match(/\(([\d.]+)%\)/);
+
+                        if (theme && desc && match) {
+                            data.labels.push(theme);
+                            data.percentages.push(parseFloat(match[1]));
+                            data.descriptions.push(desc);
+                            data.colors.push('#' + Math.floor(Math.random() * 16777215).toString(16));
+                        }
+                    }
+                });
+
+                // Get standalone cluster data
+                document.querySelectorAll('.cluster:not(.nested-cluster)').forEach(cluster => {
+                    const title = cluster.querySelector('h3');
+                    const description = cluster.querySelector('.cluster-description');
+                    const clusterSize = cluster.querySelector('.cluster-size');
+
+                    if (title && description && clusterSize) {
+                        const theme = title.textContent.trim();
+                        const desc = description.textContent.trim();
+                        const match = clusterSize.textContent.match(/\(([\d.]+)%\)/);
+
+                        if (theme && desc && match) {
+                            data.labels.push(theme);
+                            data.percentages.push(parseFloat(match[1]));
+                            data.descriptions.push(desc);
+                            data.colors.push('#' + Math.floor(Math.random() * 16777215).toString(16));
+                        }
+                    }
+                });
+
+                if (data.labels.length === 0) {
+                    console.log('No valid cluster data found');
+                    return;
+                }
+
+                // Process data to show top 10 and combine others if necessary
+                if (data.labels.length > 10) {
+                    // Create array of objects to maintain relationship between data
+                    const combined = data.labels.map((label, i) => ({
+                        label: label,
+                        percentage: data.percentages[i],
+                        description: data.descriptions[i],
+                        color: data.colors[i]
+                    }));
+
+                    // Sort by percentage descending
+                    combined.sort((a, b) => b.percentage - a.percentage);
+
+                    // Split into top 10 and others
+                    const top10 = combined.slice(0, 10);
+                    const others = combined.slice(10);
+                    const othersPercentage = others.reduce((sum, item) => sum + item.percentage, 0);
+
+                    // Reconstruct data arrays
+                    data.labels = [...top10.map(item => item.label), 'Other Themes'];
+                    data.percentages = [...top10.map(item => item.percentage), othersPercentage];
+                    data.descriptions = [...top10.map(item => item.description), `Combined ${others.length} smaller themes`];
+                    data.colors = [...top10.map(item => item.color), '#808080'];
+                }
+
+                // Create chart
+                const ctx = document.getElementById('clusterDistribution');
+                if (!ctx) {
+                    console.log('Chart canvas not found');
+                    return;
+                }
+
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            data: data.percentages,
+                            backgroundColor: data.colors,
+                            borderColor: data.colors,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        maintainAspectRatio: false,
+                        responsive: true,
+                        layout: {
+                            padding: {
+                                left: 20,
+                                right: 20,
+                                top: 10,
+                                bottom: 10
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        const percentage = `${context.raw.toFixed(1)}% of comments`;
+                                        const description = data.descriptions[context.dataIndex];
+
+                                        // Split description into lines of max 50 characters
+                                        const wrappedDesc = description.match(/.{1,50}(\s|$)/g) || [];
+
+                                        return [percentage, ...wrappedDesc];
+                                    }
+                                },
+                                padding: 12  // Add some padding to make it look better
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                max: Math.ceil(Math.max(...data.percentages) / 10) * 10, // Round up to nearest 10
+                                title: {
+                                    display: true,
+                                    text: 'Percentage of Comments'
+                                }
+                            },
+                            y: {
+                                ticks: {
+                                    callback: function (value) {
+                                        const label = this.getLabelForValue(value);
+                                        return label.length > 40 ? label.substr(0, 37) + '...' : label;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+            } catch (error) {
+                console.error('Error creating cluster chart:', error);
+            }
         }
 
         // Event listeners
