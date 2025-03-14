@@ -1,0 +1,236 @@
+from flask import Blueprint, render_template, request, jsonify, current_app
+from flask_login import login_required, current_user
+from .models import Video, Comment, VideoSnapshot, CommentReply, ReplyStatus, db
+from .utils.reply_service import ReplyService
+from datetime import datetime
+from sqlalchemy import func, desc
+import logging
+import uuid
+
+bp = Blueprint('reply_management', __name__, url_prefix='/reply-management')
+logger = logging.getLogger(__name__)
+reply_service = ReplyService()
+
+@bp.route('/')
+@login_required
+def index():
+    """Reply management dashboard"""
+    return render_template('reply_management/index.html')
+
+@bp.route('/analyze/<video_id>', methods=['POST'])
+@login_required
+def analyze_comments(video_id):
+    """Analyze comments for a video and identify those needing replies"""
+    try:
+        video = Video.query.get_or_404(video_id)
+        
+        # Ensure user has access to this video
+        if video.user_id != current_user.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+            
+        # Get all comments for the video
+        comments = Comment.query.filter_by(video_id=video_id).all()
+        
+        if not comments:
+            return jsonify([])
+            
+        # Get existing replies
+        comment_ids = [c.snapshot_comment_id for c in comments]
+        existing_replies = CommentReply.query.filter(
+            CommentReply.snapshot_comment_id.in_(comment_ids)
+        ).all()
+        reply_map = {r.snapshot_comment_id: r for r in existing_replies}
+        
+        # Process comments using the service
+        analyzed_comments = reply_service.analyze_comments_batch(video.title, comments)
+        
+        # Format response with additional data
+        results = []
+        for comment in analyzed_comments:
+            if not isinstance(comment, dict):
+                continue
+                
+            reply = reply_map.get(comment.get('snapshot_comment_id'))
+            results.append({
+                'comment_id': comment.get('comment_id'),
+                'text': comment.get('text'),
+                'author': comment.get('author'),
+                'reason': comment.get('reason'),
+                'priority_score': comment.get('priority_score', 0.0),
+                'status': reply.status if reply else None,
+                'has_reply': reply is not None
+            })
+        
+        return jsonify(results)
+        
+    except Exception as e:
+        logger.error(f"Error analyzing comments: {str(e)}")
+        return jsonify({'error': 'Internal server error'}), 500
+
+@bp.route('/suggest-reply/<comment_id>', methods=['GET'])
+@login_required
+def suggest_reply(comment_id):
+    """Generate a suggested reply for a specific comment"""
+    try:
+        # Try to find comment by either ID
+        comment = Comment.query.filter(
+            (Comment.comment_id == comment_id) | 
+            (Comment.snapshot_comment_id == comment_id)
+        ).first_or_404()
+        
+        video = Video.query.get_or_404(comment.video_id)
+        
+        # Ensure user has access
+        if video.user_id != current_user.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+            
+        # Generate reply suggestion using the service
+        comment_data = {
+            'comment_id': comment.comment_id,
+            'text': comment.text,
+            'author': comment.author,
+            'sentiment_score': comment.sentiment_score
+        }
+        suggested_reply = reply_service.generate_reply(video.title, comment_data)
+        
+        return jsonify({
+            'suggested_reply': suggested_reply,
+            'author': comment.author,
+            'comment_text': comment.text,
+            'reason': comment_data.get('reason'),
+            'sentiment_score': comment.sentiment_score
+        })
+        
+    except Exception as e:
+        logger.error(f"Error generating reply suggestion: {str(e)}")
+        return jsonify({'error': 'Internal server error'}), 500
+
+@bp.route('/api/videos')
+@login_required
+def get_videos():
+    """Get list of user's videos that have comments"""
+    # Get videos that have snapshots with comments
+    videos = Video.query.join(VideoSnapshot).join(Comment)\
+        .filter(Video.user_id == current_user.id)\
+        .distinct()\
+        .order_by(Video.created_at.desc())\
+        .all()
+    
+    return jsonify([{
+        'video_id': video.video_id,
+        'title': video.title,
+        'created_at': video.created_at.isoformat(),
+        'comment_count': Comment.query.join(VideoSnapshot)\
+            .filter(VideoSnapshot.video_id == video.video_id)\
+            .count()
+    } for video in videos])
+
+@bp.route('/save-reply/<comment_id>', methods=['POST'])
+@login_required
+def save_reply(comment_id):
+    """Save a reply for a comment"""
+    try:
+        data = request.get_json()
+        if not data or 'reply' not in data:
+            return jsonify({'error': 'Reply text is required'}), 400
+            
+        # Find the comment
+        comment = Comment.query.filter(
+            (Comment.comment_id == comment_id) | 
+            (Comment.snapshot_comment_id == comment_id)
+        ).first_or_404()
+        
+        video = Video.query.get_or_404(comment.video_id)
+        
+        # Ensure user has access
+        if video.user_id != current_user.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+            
+        # Check if a reply already exists
+        reply = CommentReply.query.filter_by(snapshot_comment_id=comment.snapshot_comment_id).first()
+        
+        if reply:
+            # Update existing reply
+            reply.final_reply = data['reply']
+            reply.status = ReplyStatus.EDITED if data.get('is_edited') else ReplyStatus.ACCEPTED
+            reply.updated_at = datetime.utcnow()
+        else:
+            # Create new reply
+            reply = CommentReply(
+                id=str(uuid.uuid4()),
+                snapshot_comment_id=comment.snapshot_comment_id,
+                video_id=video.video_id,
+                suggested_reply=data.get('suggested_reply', ''),
+                final_reply=data['reply'],
+                priority_score=data.get('priority_score', 0.0),
+                status=ReplyStatus.EDITED if data.get('is_edited') else ReplyStatus.ACCEPTED
+            )
+            db.session.add(reply)
+            
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Reply saved successfully',
+            'status': reply.status,
+            'updated_at': reply.updated_at.isoformat()
+        })
+        
+    except Exception as e:
+        logger.error(f"Error saving reply: {str(e)}")
+        db.session.rollback()
+        return jsonify({'error': 'Internal server error'}), 500
+
+@bp.route('/get-reply-status/<comment_id>', methods=['GET'])
+@login_required
+def get_reply_status(comment_id):
+    """Get the reply status for a comment"""
+    try:
+        # Special handling for 'all' to return statuses for all comments
+        if comment_id == 'all':
+            # Get all comments for the user's videos
+            comments = Comment.query.join(VideoSnapshot)\
+                .join(Video)\
+                .filter(Video.user_id == current_user.id)\
+                .all()
+            
+            # Get all replies for these comments
+            comment_ids = [c.snapshot_comment_id for c in comments]
+            replies = CommentReply.query.filter(CommentReply.snapshot_comment_id.in_(comment_ids)).all()
+            
+            # Create a map of comment IDs to replies
+            reply_map = {r.snapshot_comment_id: r for r in replies}
+            
+            # Build the response
+            results = []
+            for comment in comments:
+                reply = reply_map.get(comment.snapshot_comment_id)
+                results.append({
+                    'comment_id': comment.comment_id,
+                    'has_reply': reply is not None,
+                    'status': reply.status if reply else None,
+                    'updated_at': reply.updated_at.isoformat() if reply else None
+                })
+            
+            return jsonify(results)
+        
+        # Regular single comment status lookup
+        comment = Comment.query.filter(
+            (Comment.comment_id == comment_id) | 
+            (Comment.snapshot_comment_id == comment_id)
+        ).first_or_404()
+        
+        reply = CommentReply.query.filter_by(snapshot_comment_id=comment.snapshot_comment_id).first()
+        
+        if reply:
+            return jsonify({
+                'has_reply': True,
+                'status': reply.status,
+                'final_reply': reply.final_reply,
+                'updated_at': reply.updated_at.isoformat()
+            })
+        
+        return jsonify({'has_reply': False})
+        
+    except Exception as e:
+        logger.error(f"Error getting reply status: {str(e)}")
+        return jsonify({'error': 'Internal server error'}), 500 

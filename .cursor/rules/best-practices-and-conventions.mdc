@@ -1,0 +1,38 @@
+---
+description: Description: Covers advanced guidelines for error handling, performance, testing, deployment, and overall code consistency.
+globs: 
+alwaysApply: false
+---
+- Python and Flask Coding Style
+  - Use def for function definitions with type hints
+  - Prefer functional, declarative programming; use classes only when necessary (for example, Flask views)
+  - Omit unnecessary braces in conditional statements and use concise one-line conditionals when feasible
+
+- Error Handling and Validation  
+  - Handle errors and edge cases at the start of functions (guard clauses)
+  - Use early returns to avoid deeply nested conditionals
+  - Implement custom error types or error factories for consistent error handling
+  - Provide user-friendly error messages and proper logging
+
+- Performance Optimization
+  - Use Flask-Caching for frequently accessed data
+  - Optimize database queries (for example, eager loading, indexing)
+  - Use connection pooling and manage database sessions carefully
+  - Offload time-consuming tasks to background jobs (for example, Celery)
+
+- Database Interaction  
+  - Use Flask-SQLAlchemy for ORM operations
+  - Manage database migrations with Flask-Migrate
+  - Ensure proper session closure after each request
+
+- Serialization and Validation
+  - Maintain dedicated schema classes per model
+
+- Testing
+  - Write unit tests with pytest and use Flask’s test client for integration testing
+  - Use test fixtures for database and application setup
+
+- Deployment
+  - Use Gunicorn or uWSGI as the WSGI server
+  - Implement proper logging and monitoring in production
+  - Rely on environment variables for sensitive data and configuration

@@ -38,6 +38,9 @@ def create_app(config_class=Config):
     from .auth import bp as auth_bp
     app.register_blueprint(auth_bp)
     
+    from .reply_management import bp as reply_management_bp
+    app.register_blueprint(reply_management_bp)
+    
     # Import models to ensure they're known to Flask-Migrate
     from . import models
     from .models import User

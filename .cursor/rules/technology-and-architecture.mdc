@@ -1,0 +1,36 @@
+---
+description: Describes the core technology choices, how the system is structured, and the tools used to build and run the application.
+globs: 
+alwaysApply: true
+---
+- Frontend Libraries and Tools
+  - Bootstrap for responsive layouts
+  - Use Bootstrap classes before creating custom CSS
+  - FontAwesome for icons
+  - Confetti.js for celebrations
+  - Service workers for PWA functionality
+
+- Primary Languages and Frameworks
+  - Python (backend)
+  - Flask for web application and API development
+  - HTML/JS for frontend
+  - PostgreSQL databases (never JSON files)
+
+- Dependencies and Libraries
+  - Flask-RESTful (for RESTful APIs)
+  - Flask-SQLAlchemy (for ORM)
+  - Flask-Migrate (for DB migrations)
+  - Python testing frameworks (e.g., pytest)
+
+- Application Structure
+  - Use a Flask application factory for modular setup
+  - Organize routes using Blueprints by feature or domain
+  - Maintain models for database entities
+  - Use utilities and config files for shared helpers and environment-specific settings
+  - Store sensitive information and configuration in environment variables
+
+- Naming Conventions and Organization
+  - Use lowercase with underscores for files and directories
+  - Prefer descriptive variable names (for example, is_active, has_permission)
+  - Favor named exports for routes and utilities
+  - Apply the Receive an Object, Return an Object (RORO) pattern when appropriate

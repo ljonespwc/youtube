@@ -1,0 +1,20 @@
+---
+description: Outlines how to approach coding style, structure, and day-to-day development tasks, including bug fixes and refactoring.
+globs: 
+alwaysApply: true
+---
+- Prefer simplicity and clarity in all solutions.
+- Avoid duplication of code; check for existing functionality before adding new logic.
+- Refactor large files (over 500 lines) into smaller modules.
+- Respect environments (dev, prod) and ensure code changes are environment-aware.
+- Only make changes that are requested or well understood and relevant to the task.
+- Exhaust existing patterns before introducing new ones; remove old implementations when new ones are introduced.
+- Keep the codebase organized and clean.
+- Avoid one-off scripts in the main codebase when possible.
+- Do not mock or stub data for development or production.
+- Never overwrite the .env file without explicit confirmation.
+- Focus on the relevant areas of the code for each task; avoid unrelated changes. 
+- Write thorough tests for all major functionality.
+- Do not drastically change well-tested patterns unless explicitly directed.
+- Handle browser/client-side loading states consistently across all interactions.
+- Use consistent flash message handling for both success and error states
