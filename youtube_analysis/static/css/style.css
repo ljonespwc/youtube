@@ -128,6 +128,39 @@ button:hover {
     min-width: 250px;
 }
 
+ /*******************************
+ * Transcript Section
+ *******************************/
+
+.analysis-section {
+    margin-bottom: 20px;
+}
+
+.analysis-section h6 {
+    color: #2c3e50;
+    margin-bottom: 10px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #eee;
+}
+
+.analysis-section ul {
+    padding-left: 20px;
+}
+
+.transcript-section .card {
+    height: 100%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.transcript-section textarea {
+    font-family: monospace;
+    font-size: 14px;
+    line-height: 1.4;
+    resize: vertical;
+    border: 1px solid #eee;
+    border-radius: 4px;
+}
+
 /*******************************
  * Progress & Loading Indicators
  *******************************/

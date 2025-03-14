@@ -3,6 +3,7 @@ from flask_login import login_required, current_user
 from .models import db, Video, Comment, VideoSnapshot, CommentCluster, ClusterGroup
 from .utils.youtube_service import get_all_comment_threads
 from .utils.summary_service import SummaryService
+from .utils.transcript_service import TranscriptService
 from .utils.sentiment_service import SentimentService
 from .utils.embedding_service import EmbeddingService
 from .utils.clustering import compute_clusters, cosine_similarity, calculate_optimal_clusters
@@ -25,6 +26,7 @@ if not os.getenv('OPENAI_API_KEY') or not os.getenv('YOUTUBE_API_KEY'):
     raise ValueError("Missing required API keys")
 
 embedding_service = EmbeddingService()
+transcript_service = TranscriptService()
 sentiment_service = SentimentService(embedding_service)
 summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
@@ -1219,4 +1221,27 @@ def delete_snapshot(snapshot_id):
         
     except Exception as e:
         db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+    
+@bp.route('/get_transcript', methods=['POST'])
+@login_required
+def get_transcript():
+    video_id = request.form.get('video_id')
+    if not video_id:
+        return jsonify({'error': 'Video ID is required'}), 400
+        
+    try:
+        result = transcript_service.get_reply_context(video_id)
+        
+        if result['status'] == 'error':
+            return jsonify({'error': result['message']}), 400
+            
+        return jsonify({
+            'status': 'success',
+            'transcript': result['transcript'],
+            'key_points': result['key_points']  # Changed from 'analysis' to 'key_points'
+        })
+        
+    except Exception as e:
+        print(f"Error processing transcript: {e}")
         return jsonify({'error': str(e)}), 500
