@@ -16,7 +16,7 @@
     <!-- Disable the process video button when limit reached -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            document.querySelector('button[onclick="processVideo()"]').disabled = true;
+            document.getElementById('processVideoBtn').disabled = true;
             if (document.querySelector('.new-snapshot-btn')) {
                 document.querySelector('.new-snapshot-btn').disabled = true;
             }
@@ -30,7 +30,7 @@
         <div class="col-md-8 text-center">
             <div class="input-group-custom"> <!-- renamed to avoid any Bootstrap conflict -->
                 <input type="text" id="video_id" placeholder="Enter YouTube Video URL or ID">
-                <button onclick="processVideo()">Process Video</button>
+                <button id="processVideoBtn">Process Video</button>
             </div>
         </div>
     </div>
@@ -102,10 +102,6 @@
     <button onclick="createNewSnapshot()" class="new-snapshot-btn">
         Create New Snapshot
     </button>
-    <button id="downloadPdfBtn" class="btn btn-primary" onclick="generatePdf()" disabled>
-        Download PDF Report
-        <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
-    </button>
 </div>
 
 <div class="sentiment-section disabled">
@@ -113,28 +109,6 @@
     <div class="sentiment-summary"></div>
 </div>
 
-<!-- Theme Distribution Section -->
-<div class="theme-distribution-section disabled">
-    <h2 class="shared-snapshot-section-header">Theme Distribution</h2>
-    <div class="shared-snapshot-card chart-container">
-        <canvas id="clusterDistribution"></canvas>
-    </div>
-</div>
-
-<div class="cluster-section disabled">
-    <h2>Comment Themes</h2>
-    <div class="sentiment-filter">
-        <label>Sort comments by:</label>
-        <select id="sentimentOrder" class="form-select">
-            <option value="intensity">Strongest Sentiment First</option>
-            <option value="pos-neg">Positive → Negative → Neutral</option>
-            <option value="neg-pos">Negative → Positive → Neutral</option>
-            <option value="no-neg">"Hater Filter" (Hide Negative Comments)</option>
-        </select>
-    </div>
-    <div id="cluster_info"></div>
-    <div id="clusters_results"></div>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -142,10 +116,9 @@
         // Global state management
         const state = {
             currentVideoId: null,
-            currentSnapshotId: null,  // Add this
+            currentSnapshotId: null,
             embeddings: null,
-            comments: null,
-            clusterData: new Map()  // Add this to store cluster comments
+            comments: null
         };
 
         // Utility functions
@@ -270,36 +243,6 @@
             }
         }
 
-        async function generatePdf() {
-            const btn = document.getElementById('downloadPdfBtn');
-            const spinner = btn.querySelector('.spinner-border');
-
-            try {
-                // Disable button and show spinner
-                btn.disabled = true;
-                spinner.classList.remove('d-none');
-
-                // Open PDF in new tab with specific snapshot ID
-                window.open(`/generate_pdf/${state.currentVideoId}?snapshot_id=${state.currentSnapshotId}`, '_blank');
-
-            } catch (error) {
-                console.error('Error generating PDF:', error);
-                const errorDiv = document.createElement('div');
-                errorDiv.className = 'alert alert-danger alert-dismissible fade show';
-                errorDiv.innerHTML = `
-                Error generating PDF report
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            `;
-                document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
-            } finally {
-                // Re-enable button and hide spinner after a short delay
-                setTimeout(() => {
-                    btn.disabled = false;
-                    spinner.classList.add('d-none');
-                }, 1000);
-            }
-        }
-
         // Add sentiment summary function
         async function updateSentimentSummary() {
             const summaryDiv = document.querySelector('.sentiment-summary');
@@ -417,14 +360,10 @@
 
                     // Enable all sections
                     document.querySelector('.search-section').classList.remove('disabled');
-                    document.querySelector('.cluster-section').classList.remove('disabled');
                     document.querySelector('.sentiment-section').classList.remove('disabled');
-                    document.querySelector('.theme-distribution-section').classList.remove('disabled');
                     document.querySelector('.action-buttons').classList.remove('disabled');
-                    document.getElementById('downloadPdfBtn').disabled = false;
 
                     // Get existing data
-                    await getClusters();
                     await updateSentimentSummary();
                     return;
                 }
@@ -478,20 +417,11 @@
 
                         // Clear previous results
                         document.getElementById('search_results').innerHTML = '';
-                        document.getElementById('clusters_results').innerHTML = '';
 
                         // Enable all sections including PDF download
                         document.querySelector('.search-section').classList.remove('disabled');
-                        document.querySelector('.cluster-section').classList.remove('disabled');
                         document.querySelector('.sentiment-section').classList.remove('disabled');
-                        document.querySelector('.theme-distribution-section').classList.remove('disabled');
                         document.querySelector('.action-buttons').classList.remove('disabled');
-                        document.getElementById('downloadPdfBtn').disabled = false;
-
-                        console.log('About to call getClusters with snapshot:', state.currentSnapshotId); // Debug log
-
-                        // Automatically trigger clustering
-                        await getClusters();
 
                         // After successful video processing
                         await updateSentimentSummary();
@@ -603,478 +533,6 @@
             }
         });
 
-        async function getClusters() {
-            if (!state.currentVideoId) {
-                showError('clusters_results', 'Please process a video first');
-                return;
-            }
-
-            console.log('getClusters called with:', {
-                videoId: state.currentVideoId,
-                snapshotId: state.currentSnapshotId
-            });
-
-            try {
-                // Show clustering progress
-                const clusterInfo = document.getElementById('cluster_info');
-                clusterInfo.innerHTML = `
-                <div class="cluster-progress">
-                    <div class="progress-message">
-                        <div class="spinner"></div>
-                        <span>Initializing cluster analysis...</span>
-                    </div>
-                </div>
-            `;
-
-                document.getElementById('clusters_results').innerHTML = '';
-
-                // Step 1: Initialize Clustering
-                const initResponse = await fetch('/initialize_clustering', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&snapshot_id=${encodeURIComponent(state.currentSnapshotId)}`
-                });
-
-                const initData = await initResponse.json();
-                if (!initResponse.ok) throw new Error(initData.error || 'Clustering initialization failed');
-
-                if (initData.status === 'completed') {
-                    // Display existing clusters
-                    await displayClusterResults(initData);
-                    return;
-                }
-
-                // Step 2: Process Summaries in Batches
-                const BATCH_SIZE = 5;
-                const clusterIds = initData.cluster_ids;
-                let processedCount = 0;
-
-                for (let i = 0; i < clusterIds.length; i += BATCH_SIZE) {
-                    const batchIds = clusterIds.slice(i, i + BATCH_SIZE);
-
-                    // Update progress message
-                    clusterInfo.innerHTML = `
-                        <div class="cluster-progress">
-                            <div class="progress-bar">
-                                <div class="progress-fill" style="width: ${Math.min(100, (processedCount / clusterIds.length * 100))}%">
-                                    <span class="progress-text">
-                                        ${Math.min(100, Math.round((processedCount / clusterIds.length) * 100))}%
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="processing-status">
-                                Generating summaries... ${processedCount} of ${clusterIds.length} clusters processed
-                            </div>
-                        </div>
-                    `;
-
-                    const formData = new FormData();
-                    formData.append('snapshot_id', state.currentSnapshotId);
-                    batchIds.forEach(id => formData.append('cluster_ids[]', id));
-
-                    const batchResponse = await fetch('/process_cluster_summaries', {
-                        method: 'POST',
-                        body: formData
-                    });
-
-                    const batchData = await batchResponse.json();
-                    if (!batchResponse.ok) throw new Error(batchData.error || 'Summary generation failed');
-
-                    processedCount += batchData.processed_count;
-
-                    // Add small delay between batches
-                    await new Promise(resolve => setTimeout(resolve, 100));
-                }
-
-                // Step 3: Finalize Clustering
-                clusterInfo.innerHTML = `
-                <div class="cluster-progress">
-                    <div class="progress-message">
-                        <div class="spinner"></div>
-                        <span>Finalizing analysis...</span>
-                    </div>
-                </div>
-            `;
-
-                const finalResponse = await fetch('/finalize_clustering', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: `snapshot_id=${encodeURIComponent(state.currentSnapshotId)}`
-                });
-
-                const finalData = await finalResponse.json();
-                if (!finalResponse.ok) throw new Error(finalData.error || 'Clustering finalization failed');
-
-                // Display Results
-                await displayClusterResults(finalData);
-
-            } catch (error) {
-                showError('clusters_results', `Error: ${error.message}`);
-            }
-        }
-
-        async function displayClusterResults(data) {
-            // Filter clusters first
-            const MIN_CLUSTER_SIZE = 6;
-            const displayedClusters = data.clusters.filter(cluster => cluster.size >= MIN_CLUSTER_SIZE);
-
-            // Update info with accurate count
-            const clusterInfo = document.getElementById('cluster_info');
-            clusterInfo.innerHTML = `
-            <div class="info-box">
-                From ${data.total_comments.toLocaleString()} top-level comments across ${displayedClusters.length} themes
-                <div class="snapshot-time">Processed on ${data.snapshot_created}</div>
-            </div>
-        `;
-
-            // Render clusters with grouping if available
-            if (data.groups && data.groups.length > 0) {
-                renderGroupedClusters(displayedClusters, data.groups, data.total_comments);
-            } else {
-                renderStandardClusters(displayedClusters, data.total_comments);
-            }
-
-            // Enable UI elements
-            document.querySelector('.search-section').classList.remove('disabled');
-            document.querySelector('.cluster-section').classList.remove('disabled');
-            document.querySelector('.sentiment-section').classList.remove('disabled');
-            document.querySelector('.theme-distribution-section').classList.remove('disabled');
-            document.querySelector('.action-buttons').classList.remove('disabled');
-            document.getElementById('downloadPdfBtn').disabled = false;
-
-            // Update sentiment summary
-            await updateSentimentSummary();
-
-            // Add this line:
-            initializeClusterChart();
-        }
-
-        function renderGroupedClusters(clusters, groups, totalComments) {
-            console.log("Rendering groups:", groups);
-            groups.forEach(group => {
-                console.log("Group:", {
-                    theme: group.parent_theme,
-                    clusters: group.cluster_indices.map(idx => clusters[idx].summary)
-                });
-            });
-
-            // Sort groups by total comment count before rendering
-            groups.sort((a, b) => {
-                const totalA = a.cluster_indices.reduce((sum, index) => sum + clusters[index].size, 0);
-                const totalB = b.cluster_indices.reduce((sum, index) => sum + clusters[index].size, 0);
-                return totalB - totalA; // Descending order (largest first)
-            });
-
-            const clustersDiv = document.getElementById('clusters_results');
-            let usedClusterIndices = new Set();
-            let html = '';
-
-            // First render grouped clusters
-            groups.forEach(group => {
-                // Calculate total comments for this group
-                const groupCommentCount = group.cluster_indices.reduce((sum, index) => {
-                    return sum + clusters[index].size;
-                }, 0);
-
-                html += `
-            <div class="cluster-group">
-                <div class="cluster-group-header">
-                    <h2>${group.parent_theme}
-                        <span class="group-size">
-                            ${groupCommentCount} comments 
-                            (${((groupCommentCount / totalComments) * 100).toFixed(1)}%)
-                        </span>
-                    </h2>
-                    <div class="cluster-group-description">${group.theme_description}</div>
-                </div>
-                <div class="cluster-group-contents">
-            `;
-
-                // Add child clusters
-                group.cluster_indices.forEach(index => {
-                    usedClusterIndices.add(index);
-                    const cluster = clusters[index];
-                    html += renderCluster(cluster, true, totalComments);
-                });
-
-                html += `
-                </div>
-            </div>
-        `;
-            });
-
-            // Then render ungrouped clusters
-            clusters.forEach((cluster, index) => {
-                if (!usedClusterIndices.has(index)) {
-                    html += renderCluster(cluster, false, totalComments);
-                }
-            });
-
-            clustersDiv.innerHTML = html;
-        }
-
-        function renderCluster(cluster, isNested, totalComments) {
-            // Store cluster comments in state
-            state.clusterData.set(cluster.summary, cluster.comments);
-
-            return `
-            <div class="cluster ${isNested ? 'nested-cluster' : ''}" data-cluster-id="${cluster.summary}">
-                <div class="cluster-header">
-                    <div class="cluster-title">
-                        <h3>${cluster.summary}</h3>
-                        <span class="cluster-size">
-                            ${cluster.size} comments 
-                            (${((cluster.size / totalComments) * 100).toFixed(1)}%)
-                        </span>
-                    </div>
-                </div>
-                <div class="cluster-description">
-                    ${cluster.description}
-                </div>
-                <div class="cluster-comments">
-                    ${renderComments(cluster.comments)}
-                </div>
-            </div>
-        `;
-        }
-
-        function renderComments(comments, sortOrder = localStorage.getItem('sentimentOrder') || 'intensity') {
-            let sortedComments = [...comments];
-
-            switch (sortOrder) {
-                case 'intensity':
-                    sortedComments.sort((a, b) => {
-                        const getIntensity = (sentiment) => Math.abs(sentiment);
-                        return getIntensity(b.sentiment) - getIntensity(a.sentiment);
-                    });
-                    break;
-                case 'pos-neg':
-                    sortedComments.sort((a, b) => {
-                        const getPriority = (sentiment) => {
-                            if (sentiment >= 0.1) return 0;    // Positive first
-                            if (sentiment <= -0.1) return 1;   // Negative second
-                            return 2;                          // Neutral last
-                        };
-                        return getPriority(a.sentiment) - getPriority(b.sentiment);
-                    });
-                    break;
-                case 'neg-pos':
-                    sortedComments.sort((a, b) => {
-                        const getPriority = (sentiment) => {
-                            if (sentiment <= -0.1) return 0;   // Negative first
-                            if (sentiment >= 0.1) return 1;    // Positive second
-                            return 2;                          // Neutral last
-                        };
-                        return getPriority(a.sentiment) - getPriority(b.sentiment);
-                    });
-                    break;
-                case 'no-neg':
-                    sortedComments = sortedComments.filter(comment => comment.sentiment > -0.1)
-                        .sort((a, b) => {
-                            if (a.sentiment >= 0.1 && b.sentiment >= 0.1) {
-                                return b.sentiment - a.sentiment;  // Sort positives by intensity
-                            }
-                            if (a.sentiment >= 0.1) return -1;    // Positive before neutral
-                            if (b.sentiment >= 0.1) return 1;
-                            return 0;                             // Keep neutral order
-                        });
-                    break;
-            }
-
-            return sortedComments
-                .map(comment => `
-                <div class="comment ${getSentimentClass(comment.sentiment)}">
-                    ${comment.text}
-                </div>
-            `).join('');
-        }
-
-        // Update the event listener to use state data
-        sentimentOrder.addEventListener('change', function (e) {
-            const sortOrder = e.target.value;
-            localStorage.setItem('sentimentOrder', sortOrder);
-
-            // Re-render using stored state data
-            document.querySelectorAll('.cluster').forEach(clusterDiv => {
-                const clusterId = clusterDiv.dataset.clusterId;
-                const comments = state.clusterData.get(clusterId);
-                const commentsDiv = clusterDiv.querySelector('.cluster-comments');
-                commentsDiv.innerHTML = renderComments(comments, sortOrder);
-            });
-        });
-
-        function renderStandardClusters(clusters, totalComments) {
-            const clustersDiv = document.getElementById('clusters_results');
-            clustersDiv.innerHTML = clusters
-                .map(cluster => renderCluster(cluster, false, totalComments))
-                .join('');
-        }
-
-        function initializeClusterChart() {
-            const clustersDiv = document.getElementById('clusters_results');
-            if (!clustersDiv || !clustersDiv.innerHTML.trim()) {
-                console.log('No cluster data available yet');
-                return;
-            }
-
-            // Get data from existing DOM elements
-            const data = {
-                labels: [],
-                percentages: [],
-                descriptions: [],
-                colors: []
-            };
-
-            try {
-                // Get parent cluster data
-                document.querySelectorAll('.cluster-group-header').forEach(header => {
-                    const h2 = header.querySelector('h2');
-                    const description = header.querySelector('.cluster-group-description');
-                    const groupSize = header.querySelector('.group-size');
-
-                    if (h2 && description && groupSize) {
-                        const theme = h2.childNodes[0].textContent.trim();
-                        const desc = description.textContent.trim();
-                        const match = groupSize.textContent.match(/\(([\d.]+)%\)/);
-
-                        if (theme && desc && match) {
-                            data.labels.push(theme);
-                            data.percentages.push(parseFloat(match[1]));
-                            data.descriptions.push(desc);
-                            data.colors.push('#' + Math.floor(Math.random() * 16777215).toString(16));
-                        }
-                    }
-                });
-
-                // Get standalone cluster data
-                document.querySelectorAll('.cluster:not(.nested-cluster)').forEach(cluster => {
-                    const title = cluster.querySelector('h3');
-                    const description = cluster.querySelector('.cluster-description');
-                    const clusterSize = cluster.querySelector('.cluster-size');
-
-                    if (title && description && clusterSize) {
-                        const theme = title.textContent.trim();
-                        const desc = description.textContent.trim();
-                        const match = clusterSize.textContent.match(/\(([\d.]+)%\)/);
-
-                        if (theme && desc && match) {
-                            data.labels.push(theme);
-                            data.percentages.push(parseFloat(match[1]));
-                            data.descriptions.push(desc);
-                            data.colors.push('#' + Math.floor(Math.random() * 16777215).toString(16));
-                        }
-                    }
-                });
-
-                if (data.labels.length === 0) {
-                    console.log('No valid cluster data found');
-                    return;
-                }
-
-                // Process data to show top 10 and combine others if necessary
-                if (data.labels.length > 10) {
-                    // Create array of objects to maintain relationship between data
-                    const combined = data.labels.map((label, i) => ({
-                        label: label,
-                        percentage: data.percentages[i],
-                        description: data.descriptions[i],
-                        color: data.colors[i]
-                    }));
-
-                    // Sort by percentage descending
-                    combined.sort((a, b) => b.percentage - a.percentage);
-
-                    // Split into top 10 and others
-                    const top10 = combined.slice(0, 10);
-                    const others = combined.slice(10);
-                    const othersPercentage = others.reduce((sum, item) => sum + item.percentage, 0);
-
-                    // Reconstruct data arrays
-                    data.labels = [...top10.map(item => item.label), 'Other Themes'];
-                    data.percentages = [...top10.map(item => item.percentage), othersPercentage];
-                    data.descriptions = [...top10.map(item => item.description), `Combined ${others.length} smaller themes`];
-                    data.colors = [...top10.map(item => item.color), '#808080'];
-                }
-
-                // Create chart
-                const ctx = document.getElementById('clusterDistribution');
-                if (!ctx) {
-                    console.log('Chart canvas not found');
-                    return;
-                }
-
-                new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: data.labels,
-                        datasets: [{
-                            data: data.percentages,
-                            backgroundColor: data.colors,
-                            borderColor: data.colors,
-                            borderWidth: 1
-                        }]
-                    },
-                    options: {
-                        indexAxis: 'y',
-                        maintainAspectRatio: false,
-                        responsive: true,
-                        layout: {
-                            padding: {
-                                left: 20,
-                                right: 20,
-                                top: 10,
-                                bottom: 10
-                            }
-                        },
-                        plugins: {
-                            legend: {
-                                display: false
-                            },
-                            tooltip: {
-                                callbacks: {
-                                    label: function (context) {
-                                        const percentage = `${context.raw.toFixed(1)}% of comments`;
-                                        const description = data.descriptions[context.dataIndex];
-
-                                        // Split description into lines of max 50 characters
-                                        const wrappedDesc = description.match(/.{1,50}(\s|$)/g) || [];
-
-                                        return [percentage, ...wrappedDesc];
-                                    }
-                                },
-                                padding: 12  // Add some padding to make it look better
-                            }
-                        },
-                        scales: {
-                            x: {
-                                beginAtZero: true,
-                                max: Math.ceil(Math.max(...data.percentages) / 10) * 10, // Round up to nearest 10
-                                title: {
-                                    display: true,
-                                    text: 'Percentage of Comments'
-                                }
-                            },
-                            y: {
-                                ticks: {
-                                    callback: function (value) {
-                                        const label = this.getLabelForValue(value);
-                                        return label.length > 40 ? label.substr(0, 37) + '...' : label;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-
-            } catch (error) {
-                console.error('Error creating cluster chart:', error);
-            }
-        }
-
         // Event listeners
         document.getElementById('video_id').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') processVideo();
@@ -1087,8 +545,8 @@
                 searchComments();  // Trigger new search with updated limit
             }
         });
-
         document.getElementById('search_term').addEventListener('input', searchComments);
+        document.getElementById('processVideoBtn').addEventListener('click', processVideo);
 
         // Check for video_id in URL parameters on page load
         document.addEventListener('DOMContentLoaded', function () {

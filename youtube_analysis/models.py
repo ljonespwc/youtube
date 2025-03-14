@@ -73,28 +73,28 @@ class VideoSnapshot(db.Model):
     # Relationships
     video = db.relationship('Video', backref='snapshots', lazy=True)
     user = db.relationship('User', backref='snapshots', lazy=True)
-    clusters = db.relationship('CommentCluster', backref='snapshot', lazy=True)
+    # clusters = db.relationship('CommentCluster', backref='snapshot', lazy=True)
     comments = db.relationship('Comment', backref='snapshot', lazy=True) 
 
-class CommentCluster(db.Model):
-    __tablename__ = 'comment_clusters'
-    id = db.Column(db.String(255), primary_key=True)
-    snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
-    summary = db.Column(db.String(200))
-    description = db.Column(db.Text)
-    size = db.Column(db.Integer)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    comment_ids = db.Column(ARRAY(db.String))
+# class CommentCluster(db.Model):
+#     __tablename__ = 'comment_clusters'
+#     id = db.Column(db.String(255), primary_key=True)
+#     snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
+#     summary = db.Column(db.String(200))
+#     description = db.Column(db.Text)
+#     size = db.Column(db.Integer)
+#     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+#     comment_ids = db.Column(ARRAY(db.String))
     
-class ClusterGroup(db.Model):
-    __tablename__ = 'cluster_groups'
-    id = db.Column(db.String(255), primary_key=True)
-    snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
-    parent_theme = db.Column(db.String(200))
-    theme_description = db.Column(db.Text)
-    cluster_ids = db.Column(ARRAY(db.String))  # Store IDs of related clusters
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    snapshot = db.relationship('VideoSnapshot', backref='cluster_groups', lazy=True)
+# class ClusterGroup(db.Model):
+#     __tablename__ = 'cluster_groups'
+#     id = db.Column(db.String(255), primary_key=True)
+#     snapshot_id = db.Column(db.String(255), db.ForeignKey('video_snapshots.id'))
+#     parent_theme = db.Column(db.String(200))
+#     theme_description = db.Column(db.Text)
+#     cluster_ids = db.Column(ARRAY(db.String))  # Store IDs of related clusters
+#     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+#     snapshot = db.relationship('VideoSnapshot', backref='cluster_groups', lazy=True)
 
 class ReplyStatus:
     PENDING = 'pending'

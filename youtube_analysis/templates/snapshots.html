@@ -19,9 +19,6 @@
 <div class="snapshots-container">
     <div class="header-section">
         <h1>Your Snapshots</h1>
-        <button id="compareButton" class="btn btn-primary" disabled>
-            Compare Any Two Snapshots
-        </button>
     </div>
 
     {% if videos %}
@@ -53,10 +50,6 @@
         <div class="snapshots-list" id="snapshots-{{ video.id }}" style="display: none;">
             {% for snapshot in video.snapshots %}
             <div class="snapshot-row">
-                <div class="snapshot-select">
-                    <input type="checkbox" class="snapshot-checkbox" data-snapshot-id="{{ snapshot.id }}"
-                        onchange="handleSnapshotSelection(this)">
-                </div>
                 <div class="snapshot-info">
                     <div class="snapshot-time">
                         {{ snapshot.created_at.strftime('%B %d, %Y at %I:%M %p') }}
@@ -76,18 +69,12 @@
                                 style="width: {{ (snapshot.sentiment.negative / snapshot.total_comments * 100) if snapshot.total_comments else 0 }}%">
                             </div>
                         </div>
-                        <span class="cluster-count">
-                            {{ snapshot.cluster_count }} themes
-                        </span>
                     </div>
                 </div>
                 <div class="snapshot-actions">
                     <a href="/?video_id={{ video.id }}&snapshot_id={{ snapshot.id }}" class="btn btn-sm btn-outline-primary">
                         View Snapshot
                     </a>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="copyShareLink('{{ snapshot.id }}')">
-                        Share
-                    </button>
                     <button class="btn btn-sm btn-outline-danger" onclick="confirmDelete('{{ snapshot.id }}')">
                         Delete
                     </button>
@@ -140,41 +127,6 @@
             list.style.display = 'none';
             icon.style.transform = 'rotate(180deg)';
         }
-    }
-
-    function copyShareLink(snapshotId) {
-        const shareUrl = `${window.location.origin}/share/${snapshotId}`;
-        navigator.clipboard.writeText(shareUrl).then(() => {
-            alert('Share link copied to clipboard!');
-        }).catch(err => {
-            console.error('Failed to copy:', err);
-            alert('Failed to copy share link');
-        });
-    }
-
-    function handleSnapshotSelection(checkbox) {
-        const selectedCheckboxes = document.querySelectorAll('.snapshot-checkbox:checked');
-        const compareButton = document.getElementById('compareButton');
-
-        compareButton.disabled = selectedCheckboxes.length !== 2;
-
-        // Store selected IDs in the button's data attributes
-        if (selectedCheckboxes.length === 2) {
-            compareButton.onclick = function () {
-                const selectedIds = Array.from(selectedCheckboxes).map(cb => cb.dataset.snapshotId);
-                compareSnapshots(selectedIds[0], selectedIds[1]);
-            };
-        }
-    }
-
-    // New function to handle comparison
-    function compareSnapshots(snapshot1, snapshot2) {
-        window.location.href = `/compare_snapshots?id1=${snapshot1}&id2=${snapshot2}`;
-    }
-
-    function regenerateSnapshot(snapshotId) {
-        // Placeholder for future implementation
-        console.log(`Regenerate snapshot: ${snapshotId}`);
     }
 
     const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
