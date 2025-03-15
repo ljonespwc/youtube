@@ -284,7 +284,6 @@ def get_replies(video_id):
         if video.user_id != current_user.id:
             return jsonify({'error': 'Unauthorized'}), 403
             
-        # Get the specific snapshot or latest
         snapshot = VideoSnapshot.query.filter_by(
             video_id=video_id,
             user_id=current_user.id
@@ -293,18 +292,18 @@ def get_replies(video_id):
         if not snapshot:
             return jsonify({'error': 'No snapshot found'}), 404
             
-        # Get comments with existing replies
-        comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
-        replies = CommentReply.query.filter(
-            CommentReply.snapshot_comment_id.in_([c.snapshot_comment_id for c in comments])
+        # Get all comments and existing replies
+        all_comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+        existing_replies = CommentReply.query.filter(
+            CommentReply.snapshot_comment_id.in_([c.snapshot_comment_id for c in all_comments])
         ).all()
         
-        replies_map = {r.snapshot_comment_id: r for r in replies}
+        replies_map = {r.snapshot_comment_id: r for r in existing_replies}
         
         results = []
-        for comment in comments:
+        for comment in all_comments:
             reply = replies_map.get(comment.snapshot_comment_id)
-            if reply:  # Only include comments that have replies
+            if reply:
                 results.append({
                     'comment_id': comment.comment_id,
                     'snapshot_comment_id': comment.snapshot_comment_id,
@@ -317,7 +316,12 @@ def get_replies(video_id):
                     'has_reply': True
                 })
         
-        return jsonify(sorted(results, key=lambda x: x['priority_score'], reverse=True))
+        return jsonify({
+            'results': sorted(results, key=lambda x: x['priority_score'], reverse=True),
+            'processed_count': len(existing_replies),
+            'total_count': len(all_comments),
+            'has_more': len(all_comments) > len(existing_replies)
+        })
         
     except Exception as e:
         logger.error(f"Error getting replies: {str(e)}")

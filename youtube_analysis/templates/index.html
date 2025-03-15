@@ -498,10 +498,17 @@
 
             try {
                 const response = await fetch(`/reply-management/get-replies/${state.currentVideoId}`);
-                const results = await response.json();
+                const data = await response.json();
 
-                if (response.ok && results.length > 0) {
-                    displayResults(results);
+                if (response.ok) {
+                    // Update pagination state
+                    state.replyManagement.currentOffset = data.processed_count || 0;
+                    state.replyManagement.hasMore = data.total_count > (data.processed_count || 0);
+
+                    // Display results and update button visibility
+                    if (data.results && data.results.length > 0) {
+                        displayResults(data.results);
+                    }
                 }
             } catch (error) {
                 console.error('Error loading replies:', error);
