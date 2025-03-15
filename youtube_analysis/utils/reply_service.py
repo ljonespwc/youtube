@@ -1,7 +1,7 @@
 from openai import OpenAI
 import os
 from typing import List, Dict
-import time
+import json
 import logging
 
 logger = logging.getLogger(__name__)
@@ -14,17 +14,23 @@ class ReplyService:
         self.retry_delay = 1
         self.batch_size = 25
         
-        # System prompts as class constants
+        # Updated system prompts for JSON output
         self.ANALYSIS_PROMPT = """You are an expert at analyzing YouTube comments.
-        Identify comments that require or invite a response from the content creator.
-        Focus on:
-        - Direct questions needing answers
-        - Constructive feedback worth acknowledging
-        - High engagement potential comments
+        Identify comments that would benefit from a response from the content creator.
+        Be inclusive in your selection, considering:
+        - Any questions (direct or implied)
+        - All constructive feedback
+        - Comments showing high engagement potential
         - Time-sensitive or actionable requests
         - Substantive discussion points
+        - Positive feedback worth acknowledging
+        - Concerns or misconceptions to address
+        - Opportunities for community engagement
         
-        For each comment that needs a reply, explain briefly why."""
+        Return your analysis as a JSON array where each object contains:
+        - comment_number: integer
+        - needs_reply: boolean
+        - reason: string (only if needs_reply is true)"""
         
         self.REPLY_PROMPT = """You are a skilled YouTube content creator assistant.
         Use the provided video context to generate authentic, personalized replies.
@@ -37,8 +43,8 @@ class ReplyService:
         - Are concise but thorough
         - Feel personal and genuine
         
-        For each comment, format the reply as:
-        Comment X Reply: [Your reply here]"""
+        Return your replies as a JSON object where the keys are comment numbers
+        and the values are the reply texts."""
 
     def analyze_and_generate_replies(self, video_title: str, video_context: dict, comments: List[Dict], batch_size: int = 25) -> List[Dict]:
         """Analyze comments and generate replies in batches."""
@@ -54,6 +60,7 @@ class ReplyService:
             
             # First analyze which comments need replies
             analyzed_batch = self._analyze_batch(video_title, batch)
+            
             if not analyzed_batch:
                 continue
                 
@@ -65,25 +72,22 @@ class ReplyService:
                 comment_data['suggested_reply'] = reply
                 all_results.append(comment_data)
         
-        return sorted(all_results, key=lambda x: x['priority_score'], reverse=True)
+        final_results = sorted(all_results, key=lambda x: x['priority_score'], reverse=True)
+        print(f"\nFinished processing. Total results: {len(final_results)}")
+        return final_results
 
     def _analyze_batch(self, video_title: str, comments: List[Dict]) -> List[Dict]:
         """Analyze a batch of comments to identify those needing replies."""
-        results = []
-        
         comments_text = "\n".join([
             f"Comment {idx+1} by @{comment.author}:\n{comment.text}"
             for idx, comment in enumerate(comments)
         ])
         
         prompt = f"""Analyze these YouTube comments for the video titled: "{video_title}"
-        Identify which comments need replies and explain why.
-        Format each response as: "Comment X: [Needs Reply/No Reply] - [Brief reason if needs reply]"
+        Return a JSON array of analysis results for comments that need replies.
 
         Comments to analyze:
-        {comments_text}
-
-        Analysis:"""
+        {comments_text}"""
 
         try:
             response = self.client.chat.completions.create(
@@ -92,29 +96,33 @@ class ReplyService:
                     {"role": "system", "content": self.ANALYSIS_PROMPT},
                     {"role": "user", "content": prompt}
                 ],
+                response_format={"type": "json_object"},
                 temperature=0.1
             )
             
             analysis = response.choices[0].message.content
+            analysis_data = json.loads(analysis)
             
-            # Process each comment in the batch
-            for idx, comment in enumerate(comments):
-                comment_marker = f"Comment {idx+1}:"
-                if comment_marker in analysis:
-                    comment_analysis = analysis.split(comment_marker)[1].split("\n")[0]
-                    if "Needs Reply" in comment_analysis:
-                        priority_score = self._calculate_priority_score(comment, comment_analysis)
+            results = []
+            # Change this line to use the correct key
+            for analysis_item in analysis_data.get('comments_needing_replies', []):
+                if analysis_item.get('needs_reply'):
+                    comment_idx = analysis_item['comment_number'] - 1
+                    if comment_idx < len(comments):
+                        comment = comments[comment_idx]
+                        priority_score = self._calculate_priority_score(comment, analysis_item.get('reason', ''))
                         results.append({
                             'comment_id': comment.comment_id,
                             'text': comment.text,
                             'author': comment.author,
                             'priority_score': priority_score,
-                            'reason': comment_analysis.split("-")[-1].strip()
+                            'reason': analysis_item.get('reason', '').strip()
                         })
             
             return results
             
         except Exception as e:
+            print(f"Error in _analyze_batch: {str(e)}")
             logger.error(f"Error in _analyze_batch: {str(e)}")
             return []
 
@@ -122,7 +130,7 @@ class ReplyService:
         """Generate replies for a batch of comments."""
         if not comments:
             return []
-            
+
         comments_text = "\n".join([
             f"Comment {idx+1} by @{comment['author']}:\n{comment['text']}\nReason: {comment['reason']}"
             for idx, comment in enumerate(comments)
@@ -136,9 +144,8 @@ class ReplyService:
         Comments to reply to:
         {comments_text}
         
-        Generate a personalized reply for each comment.
-        Format each reply as: "Comment X Reply: [Your reply here]"
-        """
+        Return a JSON object where keys are comment numbers (1-based)
+        and values are the reply texts."""
         
         try:
             response = self.client.chat.completions.create(
@@ -147,24 +154,21 @@ class ReplyService:
                     {"role": "system", "content": self.REPLY_PROMPT},
                     {"role": "user", "content": prompt}
                 ],
+                response_format={"type": "json_object"},
                 temperature=0.7
             )
             
-            replies_text = response.choices[0].message.content
+            replies_data = json.loads(response.choices[0].message.content)
             
-            # Extract individual replies
+            # Convert to list maintaining order
             replies = []
-            for idx in range(len(comments)):
-                marker = f"Comment {idx+1} Reply:"
-                if marker in replies_text:
-                    reply = replies_text.split(marker)[1].split("Comment")[0].strip()
-                    replies.append(reply)
-                else:
-                    replies.append("")
-            
+            for i in range(len(comments)):
+                reply = replies_data.get(str(i + 1), "")
+                replies.append(reply)
             return replies
             
         except Exception as e:
+            print(f"Error in _generate_batch_replies: {str(e)}")
             logger.error(f"Error in _generate_batch_replies: {str(e)}")
             return [""] * len(comments)
 
