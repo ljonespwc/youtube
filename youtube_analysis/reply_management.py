@@ -21,8 +21,10 @@ def index():
 @login_required
 def analyze_comments(video_id):
     try:
-        video = Video.query.get_or_404(video_id)
+        data = request.get_json()
+        batch_offset = data.get('offset', 0)  # Get offset for pagination
         
+        video = Video.query.get_or_404(video_id)
         if video.user_id != current_user.id:
             return jsonify({'error': 'Unauthorized'}), 403
             
@@ -33,70 +35,81 @@ def analyze_comments(video_id):
         
         if not snapshot:
             return jsonify({'error': 'No snapshot found'}), 404
-            
-        comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+
+        # Get unprocessed comments for this batch
+        processed_replies = CommentReply.query.filter_by(video_id=video_id).all()
+        processed_comment_ids = [r.snapshot_comment_id for r in processed_replies]
+        
+        # Get next batch of unprocessed comments
+        comments = Comment.query.filter_by(snapshot_id=snapshot.id)\
+            .filter(~Comment.snapshot_comment_id.in_(processed_comment_ids))\
+            .offset(batch_offset)\
+            .limit(25)\
+            .all()
         
         if not comments:
-            return jsonify([])
-            
+            return jsonify({
+                'results': [],
+                'has_more': False,
+                'next_offset': batch_offset
+            })
+
         # Get video context
         video_context = {
             'key_points': video.key_points,
             'transcript': video.transcript
         }
         
-        # Process comments with context
+        # Process this batch
         analyzed_comments = reply_service.analyze_and_generate_replies(
             video.title, 
             video_context,
             comments
         )
         
-        # Create/update CommentReply records
+        # Create CommentReply records
+        results = []
         for comment_data in analyzed_comments:
             comment = next((c for c in comments if c.comment_id == comment_data['comment_id']), None)
             if not comment:
                 continue
                 
-            existing_reply = CommentReply.query.filter_by(
-                snapshot_comment_id=comment.snapshot_comment_id
-            ).first()
+            reply = CommentReply(
+                id=str(uuid.uuid4()),
+                snapshot_comment_id=comment.snapshot_comment_id,
+                video_id=video_id,
+                reason=comment_data['reason'],
+                final_reply=comment_data['suggested_reply'],
+                priority_score=comment_data['priority_score'],
+                status=ReplyStatus.PENDING
+            )
+            db.session.add(reply)
             
-            if not existing_reply:
-                reply = CommentReply(
-                    id=str(uuid.uuid4()),
-                    snapshot_comment_id=comment.snapshot_comment_id,
-                    video_id=video_id,
-                    reason=comment_data['reason'],
-                    final_reply=comment_data['suggested_reply'],
-                    priority_score=comment_data['priority_score'],
-                    status=ReplyStatus.PENDING
-                )
-                db.session.add(reply)
+            results.append({
+                'comment_id': comment.comment_id,
+                'snapshot_comment_id': comment.snapshot_comment_id,
+                'text': comment.text,
+                'author': comment.author,
+                'reason': comment_data['reason'],
+                'priority_score': comment_data['priority_score'],
+                'suggested_reply': comment_data['suggested_reply'],
+                'status': ReplyStatus.PENDING,
+                'has_reply': True
+            })
         
         db.session.commit()
         
-        # Format response
-        results = []
-        for comment in comments:
-            reply = CommentReply.query.filter_by(
-                snapshot_comment_id=comment.snapshot_comment_id
-            ).first()
-            
-            if reply:
-                results.append({
-                    'comment_id': comment.comment_id,
-                    'snapshot_comment_id': comment.snapshot_comment_id,
-                    'text': comment.text,
-                    'author': comment.author,
-                    'reason': reply.reason,
-                    'priority_score': reply.priority_score,
-                    'suggested_reply': reply.final_reply,
-                    'status': reply.status,
-                    'has_reply': True
-                })
+        # Check if there are more comments to process
+        remaining_count = Comment.query.filter_by(snapshot_id=snapshot.id)\
+            .filter(~Comment.snapshot_comment_id.in_(processed_comment_ids))\
+            .offset(batch_offset + 25)\
+            .count()
         
-        return jsonify(sorted(results, key=lambda x: x['priority_score'], reverse=True))
+        return jsonify({
+            'results': sorted(results, key=lambda x: x['priority_score'], reverse=True),
+            'has_more': remaining_count > 0,
+            'next_offset': batch_offset + 25
+        })
         
     except Exception as e:
         logger.error(f"Error analyzing comments: {str(e)}")

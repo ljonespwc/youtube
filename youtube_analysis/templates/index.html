@@ -68,9 +68,12 @@
     <div id="search_results"></div>
 </div>
 
-<div class="action-buttons disabled" style="text-align: right; margin: 20px 0;">
-    <button onclick="createNewSnapshot()" class="new-snapshot-btn">
-        Create New Snapshot
+<div class="action-buttons disabled">
+    <button id="loadMoreBtn" class="btn btn-primary" style="display: none;">
+        Load More Comments
+        <div class="spinner-border spinner-border-sm d-none" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
     </button>
 </div>
 
@@ -123,7 +126,9 @@
             comments: null,
             replyManagement: {
                 currentCommentId: null,
-                originalSuggestedReply: ''
+                originalSuggestedReply: '',
+                currentOffset: 0,  // Add this to track pagination
+                hasMore: false     // Add this to track if more comments exist
             }
         };
 
@@ -379,13 +384,14 @@
                         document.querySelector('.action-buttons').classList.remove('disabled');
                         document.querySelector('.reply-management-section').classList.remove('disabled');
 
-                        // Initialize reply management
-                        analyzeCommentsForReplies();
+                        // Reset reply management state
+                        state.replyManagement.currentOffset = 0;
+                        state.replyManagement.hasMore = true;
 
-                        // After successful video processing
+                        // Initialize reply management and update sentiment
                         await Promise.all([
                             updateSentimentSummary(),
-                            loadExistingReplies()  // Add this line
+                            analyzeCommentsForReplies()  // This will now load the first batch
                         ]);
                     }
 
@@ -507,29 +513,44 @@
                 const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'  // Add this line
+                        'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({})  // Add empty object as body
+                    body: JSON.stringify({
+                        offset: 0  // Start with first batch
+                    })
                 });
-                const results = await response.json();
+
+                const data = await response.json();
 
                 if (response.ok) {
-                    displayResults(results);
+                    // Update state
+                    state.replyManagement.currentOffset = data.next_offset;
+                    state.replyManagement.hasMore = data.has_more;
+
+                    // Display initial results
+                    displayResults(data.results);
                 } else {
-                    throw new Error(results.error || 'Failed to analyze comments');
+                    throw new Error(data.error || 'Failed to analyze comments');
                 }
             } catch (error) {
                 showToast(error.message, 'error');
             }
         }
 
-        function displayResults(comments) {
+        function displayResults(comments, append = false) {
             const commentsList = document.getElementById('commentsList');
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
 
-            commentsList.innerHTML = '';
+            // Clear list if not appending
+            if (!append) {
+                commentsList.innerHTML = '';
+            }
 
             if (!comments || comments.length === 0) {
-                commentsList.innerHTML = '<div class="alert alert-info">No comments found that need replies.</div>';
+                if (!append) {
+                    commentsList.innerHTML = '<div class="alert alert-info">No comments found that need replies.</div>';
+                }
+                loadMoreBtn.style.display = 'none';
                 return;
             }
 
@@ -564,6 +585,49 @@
 
                 commentsList.appendChild(card);
             });
+
+            // Update load more button visibility
+            loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
+        }
+
+        // Add loadMoreComments function
+        async function loadMoreComments() {
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
+            const spinner = loadMoreBtn.querySelector('.spinner-border');
+
+            try {
+                loadMoreBtn.disabled = true;
+                spinner.classList.remove('d-none');
+
+                const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        offset: state.replyManagement.currentOffset
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load more comments');
+                }
+
+                // Update state
+                state.replyManagement.currentOffset = data.next_offset;
+                state.replyManagement.hasMore = data.has_more;
+
+                // Display new results
+                displayResults(data.results, true);  // true for append mode
+
+            } catch (error) {
+                showToast(error.message, 'error');
+            } finally {
+                loadMoreBtn.disabled = false;
+                spinner.classList.add('d-none');
+            }
         }
 
         function getBadgeClass(status) {
@@ -750,6 +814,7 @@
         document.getElementById('processVideoBtn').addEventListener('click', processVideo);
         document.getElementById('saveReplyBtn').addEventListener('click', () => saveReply('saved'));
         document.getElementById('saveAndPostBtn').addEventListener('click', () => saveReply('posted'));
+        document.getElementById('loadMoreBtn').addEventListener('click', loadMoreComments);
 
         document.addEventListener('DOMContentLoaded', async function () {
             const saveReplyBtn = document.getElementById('saveReplyBtn');
