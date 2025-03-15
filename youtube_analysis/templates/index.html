@@ -49,36 +49,6 @@
 
 <div id="youtube_player"></div>
 
-<!-- Replace the existing transcript section with this -->
-<div class="transcript-section" style="margin: 20px 0;">
-    <button onclick="getTranscript()" class="btn btn-secondary">Get Video Analysis</button>
-    <div id="transcript_container" style="display: none; margin-top: 20px;">
-        <div class="row">
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">
-                        <h5>Raw Transcript</h5>
-                    </div>
-                    <div class="card-body">
-                        <textarea id="transcript_text" style="width: 100%; height: 200px; padding: 10px;"
-                            readonly></textarea>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">
-                        <h5>Key Points</h5>
-                    </div>
-                    <div class="card-body">
-                        <ul id="key_points" class="list-unstyled"></ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
 <div class="search-section disabled">
     <h2>Search Comments</h2>
     <div class="search-controls">
@@ -223,59 +193,6 @@
                 window.location.href = `/?video_id=${state.currentVideoId}&snapshot_id=${data.snapshot_id}`;
             } catch (error) {
                 console.error('Error creating new snapshot:', error);
-            }
-        }
-
-        async function getTranscript() {
-            const videoId = state.currentVideoId;
-            if (!videoId) {
-                showError('transcript_container', 'Please enter a video ID first');
-                return;
-            }
-
-            const button = document.querySelector('.transcript-section button');
-            const originalText = button.textContent;
-            button.disabled = true;
-            button.textContent = 'Analyzing...';
-
-            try {
-                const response = await fetch('/get_transcript', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: `video_id=${encodeURIComponent(videoId)}`
-                });
-
-                const data = await response.json();
-                console.log('API Response:', data);  // Debug log
-
-                if (!response.ok) {
-                    throw new Error(data.error || 'Failed to get transcript');
-                }
-
-                // Show container
-                document.getElementById('transcript_container').style.display = 'block';
-
-                // Update transcript
-                document.getElementById('transcript_text').value = data.transcript;
-
-                // Update key points
-                const keyPointsList = document.getElementById('key_points');
-                if (data.key_points && data.key_points.length > 0) {
-                    keyPointsList.innerHTML = data.key_points
-                        .map(point => `<li><i class="fas fa-circle me-2"></i>${point}</li>`)
-                        .join('');
-                } else {
-                    keyPointsList.innerHTML = '<li>No key points found</li>';
-                }
-
-            } catch (error) {
-                console.error('Error:', error);
-                showError('transcript_container', `Error: ${error.message}`);
-            } finally {
-                button.disabled = false;
-                button.textContent = originalText;
             }
         }
 

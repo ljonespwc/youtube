@@ -136,11 +136,17 @@ def process_video():
                     'error': f'This video has {comment_count:,} total comments (including replies). We cannot process videos with more than {max_allowed:,} comments.'
                 }), 400
 
-            # Only create records if within allowed limit
+            # Get transcript and analyze before creating video record
+            transcript_service = TranscriptService()
+            transcript_data = transcript_service.get_reply_context(video_id)
+
+            # Create video with transcript data if available
             video = Video(
                 video_id=video_id,
                 title=video_details.items[0].snippet.title,
-                user_id=current_user.id
+                user_id=current_user.id,
+                transcript=transcript_data.get('transcript') if transcript_data['status'] == 'success' else None,
+                key_points=transcript_data.get('key_points') if transcript_data['status'] == 'success' else None
             )
             db.session.add(video)
             
@@ -161,7 +167,8 @@ def process_video():
                 'snapshot_id': snapshot.id,
                 'total_comments': comment_count,
                 'will_be_capped': comment_count > max_process,
-                'max_comments': max_process  # Add this
+                'max_comments': max_process,
+                'has_transcript': transcript_data['status'] == 'success'  # Add this to inform frontend
             })
 
         except Exception as e:

@@ -33,6 +33,8 @@ class Video(db.Model):
     __tablename__ = 'videos'
     video_id = db.Column(db.String(20), primary_key=True)
     title = db.Column(db.String(200))
+    transcript = db.Column(db.Text)
+    key_points = db.Column(db.JSON)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     comments = db.relationship('Comment', backref='video', lazy=True)
     user_id = db.Column(db.String(255), db.ForeignKey('users.id'), nullable=False)
