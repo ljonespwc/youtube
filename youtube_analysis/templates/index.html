@@ -103,8 +103,8 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-success" id="acceptReplyBtn">Accept</button>
-                    <button type="button" class="btn btn-primary" id="saveEditBtn">Save Edit</button>
+                    <button type="button" class="btn btn-primary" id="saveReplyBtn">Save Only</button>
+                    <button type="button" class="btn btn-success" id="saveAndPostBtn" disabled>Save & Post Reply</button>
                 </div>
             </div>
         </div>
@@ -568,10 +568,12 @@
 
         function getBadgeClass(status) {
             switch (status) {
-                case 'ACCEPTED':
+                case 'saved':
+                    return 'bg-primary';
+                case 'posted':
                     return 'bg-success';
-                case 'EDITED':
-                    return 'bg-info';
+                case 'rejected':
+                    return 'bg-danger';
                 default:
                     return 'bg-warning';
             }
@@ -604,7 +606,7 @@
             modal.show();
         }
 
-        function saveReply(isEdited) {
+        function saveReply(status) {
             if (!state.replyManagement.currentCommentId) return;
 
             const replyText = document.getElementById('replyText').value.trim();
@@ -615,6 +617,7 @@
 
             const commentCard = document.querySelector(`[data-comment-id="${state.replyManagement.currentCommentId}"]`);
             const priorityScore = commentCard ? parseFloat(commentCard.getAttribute('data-priority-score')) : 0;
+
             const saveStatus = document.getElementById('saveStatus');
             saveStatus.textContent = 'Saving...';
             saveStatus.classList.remove('d-none', 'alert-success', 'alert-danger');
@@ -627,7 +630,7 @@
                 },
                 body: JSON.stringify({
                     reply: replyText,
-                    is_edited: isEdited,
+                    status: status,
                     priority_score: priorityScore
                 })
             })
@@ -637,14 +640,14 @@
                         throw new Error(data.error);
                     }
 
-                    saveStatus.textContent = 'Reply saved successfully!';
+                    saveStatus.textContent = status === 'posted' ?
+                        'Reply saved and will be posted!' :
+                        'Reply saved successfully!';
                     saveStatus.classList.remove('alert-info', 'alert-danger');
                     saveStatus.classList.add('alert-success');
 
-                    // Update the UI to reflect the saved state
                     updateCommentStatus(state.replyManagement.currentCommentId, data.status);
 
-                    // Close the modal after a short delay
                     setTimeout(() => {
                         const modal = bootstrap.Modal.getInstance(document.getElementById('replyModal'));
                         modal.hide();
@@ -745,12 +748,12 @@
         });
 
         document.getElementById('processVideoBtn').addEventListener('click', processVideo);
-        acceptReplyBtn.addEventListener('click', () => saveReply(false));
-        saveEditBtn.addEventListener('click', () => saveReply(true));
+        document.getElementById('saveReplyBtn').addEventListener('click', () => saveReply('saved'));
+        document.getElementById('saveAndPostBtn').addEventListener('click', () => saveReply('posted'));
 
         document.addEventListener('DOMContentLoaded', async function () {
-            const acceptReplyBtn = document.getElementById('acceptReplyBtn');
-            const saveEditBtn = document.getElementById('saveEditBtn');
+            const saveReplyBtn = document.getElementById('saveReplyBtn');
+            const saveAndPostBtn = document.getElementById('saveAndPostBtn');
             const urlParams = new URLSearchParams(window.location.search);
             const videoId = urlParams.get('video_id');
             const snapshotId = urlParams.get('snapshot_id');

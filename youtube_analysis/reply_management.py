@@ -164,7 +164,6 @@ def get_videos():
 @bp.route('/save-reply/<comment_id>', methods=['POST'])
 @login_required
 def save_reply(comment_id):
-    """Save a reply for a comment"""
     try:
         data = request.get_json()
         if not data or 'reply' not in data:
@@ -176,30 +175,23 @@ def save_reply(comment_id):
             (Comment.snapshot_comment_id == comment_id)
         ).first_or_404()
         
-        video = Video.query.get_or_404(comment.video_id)
-        
-        # Ensure user has access
-        if video.user_id != current_user.id:
-            return jsonify({'error': 'Unauthorized'}), 403
-            
         # Check if a reply already exists
         reply = CommentReply.query.filter_by(snapshot_comment_id=comment.snapshot_comment_id).first()
         
         if reply:
             # Update existing reply
             reply.final_reply = data['reply']
-            reply.status = ReplyStatus.EDITED if data.get('is_edited') else ReplyStatus.ACCEPTED
+            reply.status = data['status']
             reply.updated_at = datetime.utcnow()
         else:
             # Create new reply
             reply = CommentReply(
                 id=str(uuid.uuid4()),
                 snapshot_comment_id=comment.snapshot_comment_id,
-                video_id=video.video_id,
-                reason=data.get('reason'),
+                video_id=comment.video_id,
                 final_reply=data['reply'],
                 priority_score=data.get('priority_score', 0.0),
-                status=ReplyStatus.EDITED if data.get('is_edited') else ReplyStatus.ACCEPTED
+                status=data['status']
             )
             db.session.add(reply)
             

@@ -79,8 +79,8 @@ class VideoSnapshot(db.Model):
 
 class ReplyStatus:
     PENDING = 'pending'
-    ACCEPTED = 'accepted'
-    EDITED = 'edited'
+    SAVED = 'saved'
+    POSTED = 'posted'
     REJECTED = 'rejected'
 
 class CommentReply(db.Model):
