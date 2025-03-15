@@ -488,25 +488,13 @@
         }
 
         async function loadExistingReplies() {
-            if (!state.currentVideoId || !state.currentSnapshotId) return;
+            if (!state.currentVideoId) return;
 
             try {
-                const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        snapshot_id: state.currentSnapshotId
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error('Failed to load replies');
-                }
-
+                const response = await fetch(`/reply-management/get-replies/${state.currentVideoId}`);
                 const results = await response.json();
-                if (results && results.length > 0) {
+
+                if (response.ok && results.length > 0) {
                     displayResults(results);
                 }
             } catch (error) {
@@ -537,21 +525,8 @@
 
         function displayResults(comments) {
             const commentsList = document.getElementById('commentsList');
-            const resultsSection = document.getElementById('resultsSection');
 
-            // Check if elements exist
-            if (!commentsList) {
-                console.error('Comments list element not found');
-                return;
-            }
-
-            // Clear existing comments
             commentsList.innerHTML = '';
-
-            // Only try to remove 'd-none' if resultsSection exists
-            if (resultsSection) {
-                resultsSection.classList.remove('d-none');
-            }
 
             if (!comments || comments.length === 0) {
                 commentsList.innerHTML = '<div class="alert alert-info">No comments found that need replies.</div>';
@@ -562,7 +537,8 @@
                 const card = document.createElement('div');
                 card.className = 'card mb-3';
                 card.setAttribute('data-comment-id', comment.comment_id);
-                card.setAttribute('data-priority-score', comment.priority_score || 0);
+                card.setAttribute('data-priority-score', comment.priority_score);
+                card.setAttribute('data-suggested-reply', comment.suggested_reply || '');
 
                 card.innerHTML = `
                 <div class="card-body">
@@ -576,17 +552,15 @@
                     ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted small">Priority: ${comment.priority_score?.toFixed(1) || '0.0'}</span>
-                        <button class="btn btn-primary btn-sm suggest-reply">
-                            Suggest Reply
+                        <button class="btn btn-primary btn-sm show-reply">
+                            Show Reply
                         </button>
                     </div>
                 </div>
             `;
 
-                const suggestBtn = card.querySelector('.suggest-reply');
-                if (suggestBtn) {
-                    suggestBtn.addEventListener('click', () => suggestReply(comment.comment_id));
-                }
+                const showBtn = card.querySelector('.show-reply');
+                showBtn.addEventListener('click', () => showReply(comment.comment_id));
 
                 commentsList.appendChild(card);
             });
@@ -603,45 +577,31 @@
             }
         }
 
-        function suggestReply(commentId) {
+        function showReply(commentId) {
+            const commentCard = document.querySelector(`[data-comment-id="${commentId}"]`);
+            if (!commentCard) return;
+
             state.replyManagement.currentCommentId = commentId;
-            const loadingToast = showToast('Generating reply...', 'info');
+            state.replyManagement.originalSuggestedReply = commentCard.getAttribute('data-suggested-reply');
 
-            fetch(`/reply-management/suggest-reply/${commentId}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.error) {
-                        throw new Error(data.error);
-                    }
+            // Update modal content
+            document.getElementById('originalComment').innerHTML = `
+            <strong>Author:</strong> ${commentCard.querySelector('.card-subtitle').textContent}<br>
+            <strong>Comment:</strong> ${commentCard.querySelector('.card-text').textContent}<br>
+            ${commentCard.querySelector('.text-muted small')?.textContent || ''}<br>
+        `;
 
-                    // Store in state instead of local variable
-                    state.replyManagement.originalSuggestedReply = data.suggested_reply;
+            // Set the pre-generated reply in the textarea
+            document.getElementById('replyText').value = state.replyManagement.originalSuggestedReply;
 
-                    // Update modal content
-                    document.getElementById('originalComment').innerHTML = `
-                    <strong>Author:</strong> ${data.author}<br>
-                    <strong>Comment:</strong> ${data.comment_text}<br>
-                    ${data.reason ? `<strong>Reason for Reply:</strong> ${data.reason}<br>` : ''}
-                `;
-                    document.getElementById('replyText').value = data.suggested_reply;
+            // Clear any previous status messages
+            const saveStatus = document.getElementById('saveStatus');
+            saveStatus.classList.add('d-none');
+            saveStatus.textContent = '';
 
-                    // Clear any previous status messages
-                    const saveStatus = document.getElementById('saveStatus');
-                    saveStatus.classList.add('d-none');
-                    saveStatus.textContent = '';
-
-                    // Show the modal
-                    const modal = new bootstrap.Modal(document.getElementById('replyModal'));
-                    modal.show();
-                })
-                .catch(error => {
-                    showToast(error.message || 'Error generating reply', 'error');
-                })
-                .finally(() => {
-                    if (loadingToast) {
-                        loadingToast.hide();
-                    }
-                });
+            // Show the modal
+            const modal = new bootstrap.Modal(document.getElementById('replyModal'));
+            modal.show();
         }
 
         function saveReply(isEdited) {
@@ -660,7 +620,6 @@
             saveStatus.classList.remove('d-none', 'alert-success', 'alert-danger');
             saveStatus.classList.add('alert-info');
 
-            // Use state.replyManagement.currentCommentId instead of currentCommentId
             fetch(`/reply-management/save-reply/${state.replyManagement.currentCommentId}`, {
                 method: 'POST',
                 headers: {

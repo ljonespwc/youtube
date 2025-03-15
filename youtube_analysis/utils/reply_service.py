@@ -12,6 +12,7 @@ class ReplyService:
         self.model = "gpt-4o-mini"
         self.max_retries = 3
         self.retry_delay = 1
+        self.batch_size = 25
         
         # System prompts as class constants
         self.ANALYSIS_PROMPT = """You are an expert at analyzing YouTube comments.
@@ -26,108 +27,146 @@ class ReplyService:
         For each comment that needs a reply, explain briefly why."""
         
         self.REPLY_PROMPT = """You are a skilled YouTube content creator assistant.
-        Generate authentic, personalized replies to comments that:
+        Use the provided video context to generate authentic, personalized replies.
+        
+        Generate replies that:
+        - Incorporate relevant information from the video context
         - Address the specific points or questions raised
         - Maintain a consistent, friendly tone
         - Show appreciation for engagement
         - Are concise but thorough
         - Feel personal and genuine
-        - Encourage further engagement when appropriate"""
+        
+        For each comment, format the reply as:
+        Comment X Reply: [Your reply here]"""
 
-    def analyze_comments_batch(self, video_title: str, comments: List[Dict], batch_size: int = 50) -> List[Dict]:
-        """Analyze a batch of comments to identify those needing replies."""
-        results = []
+    def analyze_and_generate_replies(self, video_title: str, video_context: dict, comments: List[Dict], batch_size: int = 25) -> List[Dict]:
+        """Analyze comments and generate replies in batches."""
+        all_results = []
+        
+        # Format video context
+        context_text = f"""Title: {video_title}
+        Key Points: {' | '.join(video_context.get('key_points', []))}
+        Summary: {video_context.get('transcript', 'No transcript available')}"""
         
         for i in range(0, len(comments), batch_size):
             batch = comments[i:i + batch_size]
             
-            # Format comments for analysis
-            comments_text = "\n".join([
-                f"Comment {idx+1} by @{comment.author}:\n{comment.text}"
-                for idx, comment in enumerate(batch)
-            ])
+            # First analyze which comments need replies
+            analyzed_batch = self._analyze_batch(video_title, batch)
+            if not analyzed_batch:
+                continue
+                
+            # Generate replies for the analyzed comments
+            replies = self._generate_batch_replies(video_title, context_text, analyzed_batch)
             
-            prompt = f"""Analyze these YouTube comments for the video titled: "{video_title}"
-
-            Identify which comments need replies and explain why.
-            Format each response as: "Comment X: [Needs Reply/No Reply] - [Brief reason if needs reply]"
-
-            Comments to analyze:
-            {comments_text}
-
-            Analysis:"""
-
-            for attempt in range(self.max_retries):
-                try:
-                    response = self.client.chat.completions.create(
-                        model=self.model,
-                        messages=[
-                            {"role": "system", "content": self.ANALYSIS_PROMPT},
-                            {"role": "user", "content": prompt}
-                        ],
-                        temperature=0.1
-                    )
-                    
-                    analysis = response.choices[0].message.content
-                    
-                    # Process each comment in the batch
-                    for idx, comment in enumerate(batch):
-                        comment_marker = f"Comment {idx+1}:"
-                        if comment_marker in analysis:
-                            comment_analysis = analysis.split(comment_marker)[1].split("\n")[0]
-                            if "Needs Reply" in comment_analysis:
-                                priority_score = self._calculate_priority_score(comment, comment_analysis)
-                                results.append({
-                                    'comment_id': comment.comment_id,
-                                    'text': comment.text,
-                                    'author': comment.author,
-                                    'priority_score': priority_score,
-                                    'reason': comment_analysis.split("-")[-1].strip()
-                                })
-                    
-                    break
-                    
-                except Exception as e:
-                    logger.error(f"Error in analyze_comments_batch (attempt {attempt+1}): {str(e)}")
-                    if attempt == self.max_retries - 1:
-                        raise
-                    time.sleep(self.retry_delay * (attempt + 1))
+            # Combine analysis and replies
+            for comment_data, reply in zip(analyzed_batch, replies):
+                comment_data['suggested_reply'] = reply
+                all_results.append(comment_data)
         
-        return sorted(results, key=lambda x: x['priority_score'], reverse=True)
+        return sorted(all_results, key=lambda x: x['priority_score'], reverse=True)
 
-    def generate_reply(self, video_title: str, comment: Dict) -> str:
-        """Generate a suggested reply for a specific comment."""
-        prompt = f"""Generate a reply to this YouTube comment for the video: "{video_title}"
+    def _analyze_batch(self, video_title: str, comments: List[Dict]) -> List[Dict]:
+        """Analyze a batch of comments to identify those needing replies."""
+        results = []
+        
+        comments_text = "\n".join([
+            f"Comment {idx+1} by @{comment.author}:\n{comment.text}"
+            for idx, comment in enumerate(comments)
+        ])
+        
+        prompt = f"""Analyze these YouTube comments for the video titled: "{video_title}"
+        Identify which comments need replies and explain why.
+        Format each response as: "Comment X: [Needs Reply/No Reply] - [Brief reason if needs reply]"
 
-        Comment by @{comment['author']}:
-        {comment['text']}
+        Comments to analyze:
+        {comments_text}
 
-        Additional context:
-        - This comment was flagged as needing a reply because: {comment.get('reason', 'it requires attention')}
-        - Keep the reply concise but thorough
-        - Address all points raised in the comment
-        - Maintain a friendly, authentic tone
+        Analysis:"""
 
-        Suggested reply:"""
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": self.ANALYSIS_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.1
+            )
+            
+            analysis = response.choices[0].message.content
+            
+            # Process each comment in the batch
+            for idx, comment in enumerate(comments):
+                comment_marker = f"Comment {idx+1}:"
+                if comment_marker in analysis:
+                    comment_analysis = analysis.split(comment_marker)[1].split("\n")[0]
+                    if "Needs Reply" in comment_analysis:
+                        priority_score = self._calculate_priority_score(comment, comment_analysis)
+                        results.append({
+                            'comment_id': comment.comment_id,
+                            'text': comment.text,
+                            'author': comment.author,
+                            'priority_score': priority_score,
+                            'reason': comment_analysis.split("-")[-1].strip()
+                        })
+            
+            return results
+            
+        except Exception as e:
+            logger.error(f"Error in _analyze_batch: {str(e)}")
+            return []
 
-        for attempt in range(self.max_retries):
-            try:
-                response = self.client.chat.completions.create(
-                    model=self.model,
-                    messages=[
-                        {"role": "system", "content": self.REPLY_PROMPT},
-                        {"role": "user", "content": prompt}
-                    ],
-                    temperature=0.7
-                )
-                
-                return response.choices[0].message.content.strip()
-                
-            except Exception as e:
-                logger.error(f"Error in generate_reply (attempt {attempt+1}): {str(e)}")
-                if attempt == self.max_retries - 1:
-                    raise
-                time.sleep(self.retry_delay * (attempt + 1))
+    def _generate_batch_replies(self, video_title: str, context_text: str, comments: List[Dict]) -> List[str]:
+        """Generate replies for a batch of comments."""
+        if not comments:
+            return []
+            
+        comments_text = "\n".join([
+            f"Comment {idx+1} by @{comment['author']}:\n{comment['text']}\nReason: {comment['reason']}"
+            for idx, comment in enumerate(comments)
+        ])
+        
+        prompt = f"""Generate replies for these YouTube comments.
+        
+        Video Context:
+        {context_text}
+        
+        Comments to reply to:
+        {comments_text}
+        
+        Generate a personalized reply for each comment.
+        Format each reply as: "Comment X Reply: [Your reply here]"
+        """
+        
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": self.REPLY_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.7
+            )
+            
+            replies_text = response.choices[0].message.content
+            
+            # Extract individual replies
+            replies = []
+            for idx in range(len(comments)):
+                marker = f"Comment {idx+1} Reply:"
+                if marker in replies_text:
+                    reply = replies_text.split(marker)[1].split("Comment")[0].strip()
+                    replies.append(reply)
+                else:
+                    replies.append("")
+            
+            return replies
+            
+        except Exception as e:
+            logger.error(f"Error in _generate_batch_replies: {str(e)}")
+            return [""] * len(comments)
 
     def _calculate_priority_score(self, comment: Dict, analysis: str) -> float:
         """Calculate priority score for a comment based on various factors."""

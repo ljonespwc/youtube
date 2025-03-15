@@ -23,76 +23,75 @@ def analyze_comments(video_id):
     try:
         video = Video.query.get_or_404(video_id)
         
-        # Ensure user has access to this video
         if video.user_id != current_user.id:
             return jsonify({'error': 'Unauthorized'}), 403
             
-        # Get snapshot ID from request or use latest
-        data = request.get_json()
-        snapshot_id = data.get('snapshot_id') if data else None
-        
-        if snapshot_id:
-            snapshot = VideoSnapshot.query.filter_by(
-                id=snapshot_id,
-                video_id=video_id,
-                user_id=current_user.id
-            ).first()
-        else:
-            snapshot = VideoSnapshot.query.filter_by(
-                video_id=video_id,
-                user_id=current_user.id
-            ).order_by(VideoSnapshot.created_at.desc()).first()
+        snapshot = VideoSnapshot.query.filter_by(
+            video_id=video_id,
+            user_id=current_user.id
+        ).order_by(VideoSnapshot.created_at.desc()).first()
         
         if not snapshot:
             return jsonify({'error': 'No snapshot found'}), 404
             
-        # Get comments for this snapshot
         comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
         
         if not comments:
             return jsonify([])
             
-        # Get existing replies
-        existing_replies = CommentReply.query.filter(
-            CommentReply.snapshot_comment_id.in_([c.snapshot_comment_id for c in comments])
-        ).all()
-        replies_map = {r.snapshot_comment_id: r for r in existing_replies}
+        # Get video context
+        video_context = {
+            'key_points': video.key_points,
+            'transcript': video.transcript
+        }
         
-        # Only run analysis if we don't have any existing replies
-        if not existing_replies and not snapshot_id:  # Skip analysis if loading specific snapshot
-            analyzed_comments = reply_service.analyze_comments_batch(video.title, comments)
+        # Process comments with context
+        analyzed_comments = reply_service.analyze_and_generate_replies(
+            video.title, 
+            video_context,
+            comments
+        )
+        
+        # Create/update CommentReply records
+        for comment_data in analyzed_comments:
+            comment = next((c for c in comments if c.comment_id == comment_data['comment_id']), None)
+            if not comment:
+                continue
+                
+            existing_reply = CommentReply.query.filter_by(
+                snapshot_comment_id=comment.snapshot_comment_id
+            ).first()
             
-            # Create CommentReply records for new analyses
-            for comment_data in analyzed_comments:
-                comment = next((c for c in comments if c.comment_id == comment_data['comment_id']), None)
-                if not comment:
-                    continue
-
+            if not existing_reply:
                 reply = CommentReply(
                     id=str(uuid.uuid4()),
                     snapshot_comment_id=comment.snapshot_comment_id,
                     video_id=video_id,
-                    reason=comment_data.get('reason'),
-                    priority_score=comment_data.get('priority_score', 0.0),
+                    reason=comment_data['reason'],
+                    final_reply=comment_data['suggested_reply'],
+                    priority_score=comment_data['priority_score'],
                     status=ReplyStatus.PENDING
                 )
                 db.session.add(reply)
-                replies_map[comment.snapshot_comment_id] = reply
-            
-            db.session.commit()
+        
+        db.session.commit()
         
         # Format response
         results = []
         for comment in comments:
-            reply = replies_map.get(comment.snapshot_comment_id)
-            if reply:  # Only include comments that have replies
+            reply = CommentReply.query.filter_by(
+                snapshot_comment_id=comment.snapshot_comment_id
+            ).first()
+            
+            if reply:
                 results.append({
                     'comment_id': comment.comment_id,
                     'snapshot_comment_id': comment.snapshot_comment_id,
                     'text': comment.text,
                     'author': comment.author,
-                    'reason': None,  # We don't store the reason
+                    'reason': reply.reason,
                     'priority_score': reply.priority_score,
+                    'suggested_reply': reply.final_reply,
                     'status': reply.status,
                     'has_reply': True
                 })
@@ -270,4 +269,51 @@ def get_reply_status(comment_id):
         
     except Exception as e:
         logger.error(f"Error getting reply status: {str(e)}")
-        return jsonify({'error': 'Internal server error'}), 500 
+        return jsonify({'error': 'Internal server error'}), 500
+
+@bp.route('/get-replies/<video_id>', methods=['GET'])
+@login_required
+def get_replies(video_id):
+    try:
+        video = Video.query.get_or_404(video_id)
+        if video.user_id != current_user.id:
+            return jsonify({'error': 'Unauthorized'}), 403
+            
+        # Get the specific snapshot or latest
+        snapshot = VideoSnapshot.query.filter_by(
+            video_id=video_id,
+            user_id=current_user.id
+        ).order_by(VideoSnapshot.created_at.desc()).first()
+        
+        if not snapshot:
+            return jsonify({'error': 'No snapshot found'}), 404
+            
+        # Get comments with existing replies
+        comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+        replies = CommentReply.query.filter(
+            CommentReply.snapshot_comment_id.in_([c.snapshot_comment_id for c in comments])
+        ).all()
+        
+        replies_map = {r.snapshot_comment_id: r for r in replies}
+        
+        results = []
+        for comment in comments:
+            reply = replies_map.get(comment.snapshot_comment_id)
+            if reply:  # Only include comments that have replies
+                results.append({
+                    'comment_id': comment.comment_id,
+                    'snapshot_comment_id': comment.snapshot_comment_id,
+                    'text': comment.text,
+                    'author': comment.author,
+                    'reason': reply.reason,
+                    'priority_score': reply.priority_score,
+                    'suggested_reply': reply.final_reply,
+                    'status': reply.status,
+                    'has_reply': True
+                })
+        
+        return jsonify(sorted(results, key=lambda x: x['priority_score'], reverse=True))
+        
+    except Exception as e:
+        logger.error(f"Error getting replies: {str(e)}")
+        return jsonify({'error': 'Internal server error'}), 500
