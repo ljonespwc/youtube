@@ -86,7 +86,7 @@ class CommentReply(db.Model):
     id = db.Column(db.String(255), primary_key=True)
     snapshot_comment_id = db.Column(db.String(255), db.ForeignKey('comments.snapshot_comment_id'))
     video_id = db.Column(db.String(20), db.ForeignKey('videos.video_id'))
-    suggested_reply = db.Column(db.Text)
+    reason = db.Column(db.Text)
     final_reply = db.Column(db.Text)
     priority_score = db.Column(db.Float)
     status = db.Column(db.String(20), default=ReplyStatus.PENDING)

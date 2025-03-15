@@ -72,6 +72,7 @@ def analyze_comments(video_id):
                     id=str(uuid.uuid4()),
                     snapshot_comment_id=comment.snapshot_comment_id,
                     video_id=video_id,
+                    reason=comment_data.get('reason'),
                     priority_score=comment_data.get('priority_score', 0.0),
                     status=ReplyStatus.PENDING
                 )
@@ -196,7 +197,7 @@ def save_reply(comment_id):
                 id=str(uuid.uuid4()),
                 snapshot_comment_id=comment.snapshot_comment_id,
                 video_id=video.video_id,
-                suggested_reply=data.get('suggested_reply', ''),
+                reason=data.get('reason'),
                 final_reply=data['reply'],
                 priority_score=data.get('priority_score', 0.0),
                 status=ReplyStatus.EDITED if data.get('is_edited') else ReplyStatus.ACCEPTED
