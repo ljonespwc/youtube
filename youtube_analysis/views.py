@@ -2,16 +2,13 @@ from flask import Blueprint, render_template, request, jsonify, Response, curren
 from flask_login import login_required, current_user
 from .models import db, Video, Comment, VideoSnapshot
 from .utils.youtube_service import get_all_comment_threads
-# from .utils.summary_service import SummaryService
 from .utils.transcript_service import TranscriptService
 from .utils.sentiment_service import SentimentService
 from .utils.embedding_service import EmbeddingService
 from .utils.clustering import cosine_similarity
 import numpy as np
 from pyyoutube import Api
-import json
 import os
-import time
 import uuid
 
 bp = Blueprint('main', __name__, template_folder='templates')
@@ -23,7 +20,6 @@ if not os.getenv('OPENAI_API_KEY') or not os.getenv('YOUTUBE_API_KEY'):
 embedding_service = EmbeddingService()
 transcript_service = TranscriptService()
 sentiment_service = SentimentService(embedding_service)
-# summary_service = SummaryService()
 api = Api(api_key=os.getenv('YOUTUBE_API_KEY'))
 
 def get_user_guidance():
@@ -41,14 +37,14 @@ def index():
     if guidance == 'first_time':
         flash('👋 Enter a YouTube video URL or ID to create for first snapshot.', 'guidance-info')
     elif guidance == 'new_user':
-        flash('✅ Now create a second snapshot! It could be for the same video (use the button below), <a href="/">another video of yours, or someone else\'s video</a> entirely.', 'guidance-info')
+        flash('✅ Now create a second snapshot!', 'guidance-info')
     return render_template('index.html')
 
 @bp.route('/process_video', methods=['POST'])
 @login_required
 def process_video():
     video_id = request.form.get('video_id')
-    snapshot_id = request.form.get('snapshot_id')  # Add this line
+    snapshot_id = request.form.get('snapshot_id')
     print(f"Process video request for video_id: {video_id}, snapshot_id: {snapshot_id}")
     
     if not video_id:
@@ -411,282 +407,6 @@ def search_comments():
     except Exception as e:
         print(f"Search error: {e}")
         return jsonify({'error': 'Search failed'}), 500
-
-# @bp.route('/initialize_clustering', methods=['POST'])
-# @login_required
-# def initialize_clustering():
-#     video_id = request.form.get('video_id')
-#     snapshot_id = request.form.get('snapshot_id')
-#     print(f"Received request for video_id: {video_id}, snapshot_id: {snapshot_id}")
-    
-#     if not video_id or not snapshot_id:
-#         return jsonify({'error': 'Video ID and Snapshot ID are required'}), 400
-    
-#     try:
-#         # Get the snapshot
-#         snapshot = VideoSnapshot.query.filter_by(
-#             id=snapshot_id,
-#             video_id=video_id,
-#             user_id=current_user.id
-#         ).first()
-        
-#         if not snapshot:
-#             return jsonify({'error': 'No snapshot found'}), 404
-
-#         # Check for existing clusters
-#         existing_clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id).order_by(CommentCluster.size.desc()).all()
-        
-#         if existing_clusters:
-#             print("Using existing clusters")
-#             clusters_list = [
-#                 {
-#                     'cluster': idx,
-#                     'size': cluster.size,
-#                     'comments': [
-#                         {
-#                             'text': comment.text,
-#                             'sentiment': comment.sentiment_score
-#                         } 
-#                         for comment in snapshot.comments
-#                         if comment.comment_id in cluster.comment_ids
-#                     ],
-#                     'summary': cluster.summary,
-#                     'description': cluster.description
-#                 }
-#                 for idx, cluster in enumerate(existing_clusters)
-#             ]
-            
-#             # Get existing groups
-#             existing_groups = ClusterGroup.query.filter_by(snapshot_id=snapshot.id).all()
-#             groups_data = [{
-#                 'parent_theme': group.parent_theme,
-#                 'theme_description': group.theme_description,
-#                 'cluster_indices': [
-#                     idx for idx, cluster in enumerate(existing_clusters)
-#                     if cluster.id in group.cluster_ids
-#                 ]
-#             } for group in existing_groups]
-            
-#             return jsonify({
-#                 'status': 'completed',
-#                 'clusters': clusters_list,
-#                 'groups': groups_data,
-#                 'total_comments': snapshot.processed_comments,
-#                 'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p'),
-#                 'snapshot_id': snapshot.id
-#             })
-
-#         # Clear any existing clusters
-#         CommentCluster.query.filter_by(snapshot_id=snapshot.id).delete()
-#         db.session.commit()
-
-#         # Do initial clustering
-#         comments = snapshot.comments
-#         all_comments = [c.text for c in comments]
-#         embeddings = [c.embedding for c in comments if c.embedding is not None]
-        
-#         if not embeddings:
-#             return jsonify({'error': 'No valid embeddings found'}), 400
-
-#         n_clusters = calculate_optimal_clusters(len(comments))  # Calculate optimal number
-#         embeddings_array = np.array(embeddings)
-#         groups, _ = compute_clusters(embeddings_array, all_comments, n_clusters)
-
-#         # Store basic cluster info without summaries
-#         stored_clusters = []
-#         for cluster_num, comments in groups.items():
-#             cluster_comment_ids = [
-#                 c.comment_id for c in snapshot.comments
-#                 if c.text in comments
-#             ]
-            
-#             cluster = CommentCluster(
-#                 id=str(uuid.uuid4()),
-#                 snapshot_id=snapshot.id,
-#                 summary="Pending Summary",
-#                 description="Pending Description",
-#                 size=len(comments),
-#                 comment_ids=cluster_comment_ids
-#             )
-#             db.session.add(cluster)
-#             stored_clusters.append(cluster)
-        
-#         db.session.commit()
-
-#         return jsonify({
-#             'status': 'initialized',
-#             'has_existing_clusters': False,
-#             'cluster_count': len(stored_clusters),
-#             'cluster_ids': [c.id for c in stored_clusters],
-#             'n_clusters': n_clusters  # Add this
-#         })
-
-#     except Exception as e:
-#         print(f"Clustering initialization error: {e}")
-#         db.session.rollback()
-#         return jsonify({'error': str(e)}), 500
-    
-# @bp.route('/process_cluster_summaries', methods=['POST'])
-# @login_required
-# def process_cluster_summaries():
-#     snapshot_id = request.form.get('snapshot_id')
-#     cluster_ids = request.form.getlist('cluster_ids[]')  # Get batch of cluster IDs to process
-    
-#     if not snapshot_id or not cluster_ids:
-#         return jsonify({'error': 'Missing required parameters'}), 400
-        
-#     try:
-#         # Get clusters to process
-#         clusters_to_process = CommentCluster.query.filter(
-#             CommentCluster.id.in_(cluster_ids),
-#             CommentCluster.snapshot_id == snapshot_id
-#         ).all()
-        
-#         # Prepare data for summary generation
-#         cluster_data = {}
-#         for idx, cluster in enumerate(clusters_to_process):
-#             comments = [
-#                 c.text for c in Comment.query.filter_by(snapshot_id=snapshot_id)
-#                 if c.comment_id in cluster.comment_ids
-#             ]
-#             cluster_data[idx] = {
-#                 'comments': comments,
-#                 'size': len(comments)
-#             }
-        
-#         # Generate summaries
-#         summaries = summary_service.summarize_clusters(cluster_data)
-        
-#         # Update clusters with summaries
-#         for idx, cluster in enumerate(clusters_to_process):
-#             cluster.summary = summaries.get(idx, {}).get('summary', "Miscellaneous Comments")
-#             cluster.description = summaries.get(idx, {}).get('description', "")
-            
-#         db.session.commit()
-        
-#         return jsonify({
-#             'status': 'success',
-#             'processed_count': len(clusters_to_process)
-#         })
-        
-#     except Exception as e:
-#         print(f"Summary processing error: {e}")
-#         db.session.rollback()
-#         return jsonify({'error': str(e)}), 500
-
-# @bp.route('/finalize_clustering', methods=['POST'])
-# @login_required
-# def finalize_clustering():
-#     snapshot_id = request.form.get('snapshot_id')
-    
-#     if not snapshot_id:
-#         return jsonify({'error': 'Snapshot ID is required'}), 400
-        
-#     try:
-#         # Get the snapshot for total_comments
-#         snapshot = VideoSnapshot.query.get(snapshot_id)
-#         if not snapshot:
-#             return jsonify({'error': 'Snapshot not found'}), 404
-
-#         # Get all processed clusters
-#         clusters = CommentCluster.query.filter_by(
-#             snapshot_id=snapshot_id
-#         ).order_by(CommentCluster.size.desc()).all()
-        
-#         # Prepare data for relationship analysis
-#         clusters_list = [
-#             {
-#                 'cluster': idx,
-#                 'size': cluster.size,
-#                 'summary': cluster.summary,
-#                 'description': cluster.description,
-#                 'id': cluster.id,
-#                 'comments': [
-#                     {
-#                         'text': comment.text,
-#                         'sentiment': comment.sentiment_score
-#                     }
-#                     for comment in Comment.query.filter_by(snapshot_id=snapshot_id)
-#                     if comment.comment_id in cluster.comment_ids
-#                 ]
-#             }
-#             for idx, cluster in enumerate(clusters)
-#         ]
-        
-#         # Generate relationships
-#         relationships = summary_service.identify_cluster_relationships(clusters_list)
-        
-#         # Initialize empty groups list
-#         groups_data = []
-        
-#         if relationships and relationships.get('groups'):
-#             # Store relationships
-#             for group in relationships['groups']:
-#                 cluster_ids = [
-#                     clusters_list[idx]['id']
-#                     for idx in group['cluster_indices']
-#                 ]
-                
-#                 cluster_group = ClusterGroup(
-#                     id=str(uuid.uuid4()),
-#                     snapshot_id=snapshot_id,
-#                     parent_theme=group['parent_theme'],
-#                     theme_description=group['theme_description'],
-#                     cluster_ids=cluster_ids
-#                 )
-#                 db.session.add(cluster_group)
-            
-#             db.session.commit()
-#             groups_data = relationships.get('groups', [])
-        
-#         # Return complete data
-#         return jsonify({
-#             'status': 'completed',
-#             'clusters': clusters_list,
-#             'groups': groups_data,  # Use our initialized empty list if no relationships
-#             'total_comments': snapshot.processed_comments,
-#             'snapshot_created': snapshot.created_at.strftime('%B %d, %Y at %I:%M %p'),
-#             'snapshot_id': snapshot_id,
-#             'cluster_count': len(clusters_list)  # Add this
-#         })
-        
-#     except Exception as e:
-#         print(f"Clustering finalization error: {e}")
-#         db.session.rollback()
-#         return jsonify({'error': str(e)}), 500
-
-# @bp.route('/analyze_cluster_relationships', methods=['POST'])
-# @login_required
-# def analyze_cluster_relationships():
-#     try:
-#         # Get clusters data from request
-#         clusters = request.json.get('clusters')
-        
-#         if not clusters:
-#             return jsonify({'error': 'No clusters provided'}), 400
-            
-#         # Filter out small clusters before analysis
-#         MIN_CLUSTER_SIZE = 6
-#         significant_clusters = [
-#             cluster for cluster in clusters 
-#             if cluster['size'] >= MIN_CLUSTER_SIZE
-#         ]
-        
-#         if len(significant_clusters) < 2:
-#             # Not enough significant clusters to form relationships
-#             return jsonify({'groups': []})
-            
-#         # Get relationships using SummaryService
-#         relationships = summary_service.identify_cluster_relationships(significant_clusters)
-        
-#         if relationships is None:
-#             return jsonify({'groups': []})
-            
-#         return jsonify(relationships)
-        
-#     except Exception as e:
-#         print(f"Error analyzing cluster relationships: {e}")
-#         return jsonify({'error': str(e)}), 500
     
 @bp.route('/process_progress/<video_id>')
 @login_required
@@ -822,13 +542,6 @@ def snapshots():
                     negative = sum(1 for c in comments if c.sentiment_category == 'negative')
                     neutral = sum(1 for c in comments if c.sentiment_category == 'neutral')
                     
-                    # Get cluster count - only count clusters with more than 5 comments
-                    # MIN_CLUSTER_SIZE = 6  # Match the size used elsewhere
-                    # clusters = CommentCluster.query.\
-                    #     filter_by(snapshot_id=snapshot.id).\
-                    #     filter(CommentCluster.size >= MIN_CLUSTER_SIZE).\
-                    #     count()
-                    
                     snapshot_data.append({
                         'id': snapshot.id,
                         'created_at': snapshot.created_at,
@@ -856,135 +569,6 @@ def snapshots():
         flash('Error loading snapshot history', 'danger')
         return redirect(url_for('main.index'))
     
-# @bp.route('/compare_snapshots')
-# @login_required
-# def compare_snapshots():
-#     try:
-#         # Get snapshot IDs from query parameters
-#         snapshot1_id = request.args.get('id1')
-#         snapshot2_id = request.args.get('id2')
-        
-#         if not snapshot1_id or not snapshot2_id:
-#             flash('Two snapshots are required for comparison', 'error')
-#             return redirect(url_for('main.snapshots'))
-            
-#         # Get snapshots and verify ownership
-#         snapshot1 = VideoSnapshot.query.filter_by(
-#             id=snapshot1_id,
-#             user_id=current_user.id
-#         ).first()
-        
-#         snapshot2 = VideoSnapshot.query.filter_by(
-#             id=snapshot2_id,
-#             user_id=current_user.id
-#         ).first()
-        
-#         if not snapshot1 or not snapshot2:
-#             flash('Invalid snapshot selection', 'error')
-#             return redirect(url_for('main.snapshots'))
-            
-#         # Get videos
-#         video1 = Video.query.get(snapshot1.video_id)
-#         video2 = Video.query.get(snapshot2.video_id)
-        
-#         # Get comments and clusters for each snapshot
-#         snapshot1_clusters = CommentCluster.query.filter_by(snapshot_id=snapshot1.id)\
-#             .filter(CommentCluster.size > 5)\
-#             .order_by(CommentCluster.size.desc())\
-#             .all()
-            
-#         snapshot2_clusters = CommentCluster.query.filter_by(snapshot_id=snapshot2.id)\
-#             .filter(CommentCluster.size > 5)\
-#             .order_by(CommentCluster.size.desc())\
-#             .all()
-        
-#         snapshot1_data = {
-#             'snapshot': snapshot1,
-#             'video': video1,
-#             'comments': Comment.query.filter_by(snapshot_id=snapshot1.id).all(),
-#             'clusters': snapshot1_clusters
-#         }
-        
-#         snapshot2_data = {
-#             'snapshot': snapshot2,
-#             'video': video2,
-#             'comments': Comment.query.filter_by(snapshot_id=snapshot2.id).all(),
-#             'clusters': snapshot2_clusters
-#         }
-        
-#         return render_template('compare.html', 
-#                              snapshot1=snapshot1_data,
-#                              snapshot2=snapshot2_data)
-                             
-#     except Exception as e:
-#         print(f"Comparison error: {e}")
-#         flash('Error loading comparison', 'error')
-#         return redirect(url_for('main.snapshots'))
-
-# @bp.route('/share/<share_id>')
-# def public_snapshot(share_id):
-#     try:
-#         # Get snapshot using the share ID
-#         snapshot = VideoSnapshot.query.filter_by(id=share_id).first()
-#         if not snapshot:
-#             flash('Snapshot not found', 'error')
-#             return redirect(url_for('main.index'))
-            
-#         # Get related data
-#         video = Video.query.get(snapshot.video_id)
-#         comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
-        
-#         # Get clusters and their groups
-#         clusters = CommentCluster.query.filter_by(snapshot_id=snapshot.id)\
-#             .filter(CommentCluster.size > 5)\
-#             .order_by(CommentCluster.size.desc())\
-#             .all()
-            
-#         cluster_groups = ClusterGroup.query.filter_by(snapshot_id=snapshot.id).all()
-        
-#         # Sort groups by total comment count before organizing them
-#         cluster_groups.sort(
-#             key=lambda group: sum(
-#                 cluster.size for cluster in clusters 
-#                 if cluster.id in group.cluster_ids
-#             ),
-#             reverse=True
-#         )
-        
-#         # Organize clusters by groups
-#         grouped_clusters = {}
-#         ungrouped_clusters = []
-        
-#         # Track which clusters are in groups
-#         grouped_cluster_ids = set()
-#         for group in cluster_groups:
-#             grouped_clusters[group] = [
-#                 cluster for cluster in clusters 
-#                 if cluster.id in group.cluster_ids
-#             ]
-#             grouped_cluster_ids.update(group.cluster_ids)
-        
-#         # Get ungrouped clusters
-#         ungrouped_clusters = [
-#             cluster for cluster in clusters 
-#             if cluster.id not in grouped_cluster_ids
-#         ]
-            
-#         snapshot_data = {
-#             'snapshot': snapshot,
-#             'video': video,
-#             'comments': comments,
-#             'clusters': clusters,
-#             'grouped_clusters': grouped_clusters,
-#             'ungrouped_clusters': ungrouped_clusters
-#         }
-        
-#         return render_template('public_snapshot.html', snapshot=snapshot_data)
-        
-#     except Exception as e:
-#         print(f"Error loading shared snapshot: {e}")
-#         return "Snapshot not found", 404
-    
 @bp.route('/delete_snapshot/<snapshot_id>', methods=['POST'])
 @login_required
 def delete_snapshot(snapshot_id):
@@ -998,8 +582,6 @@ def delete_snapshot(snapshot_id):
             return jsonify({'error': 'Snapshot not found'}), 404
             
         # Delete related records first
-        # ClusterGroup.query.filter_by(snapshot_id=snapshot.id).delete()
-        # CommentCluster.query.filter_by(snapshot_id=snapshot.id).delete()
         Comment.query.filter_by(snapshot_id=snapshot.id).delete()
         
         # Delete the snapshot
@@ -1038,7 +620,7 @@ def get_transcript():
         return jsonify({
             'status': 'success',
             'transcript': result['transcript'],
-            'key_points': result['key_points']  # Changed from 'analysis' to 'key_points'
+            'key_points': result['key_points']
         })
         
     except Exception as e:

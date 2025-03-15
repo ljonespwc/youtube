@@ -109,6 +109,38 @@
     <div class="sentiment-summary"></div>
 </div>
 
+<div class="reply-management-section disabled">
+    <h2>Reply Management</h2>
+    <div id="resultsSection">
+        <div id="commentsList"></div>
+    </div>
+
+    <!-- Reply Modal -->
+    <div class="modal fade" id="replyModal" tabindex="-1" aria-labelledby="replyModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="replyModalLabel">Suggested Reply</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="originalComment" class="mb-3 p-3 bg-light rounded"></div>
+                    <div class="mb-3">
+                        <label for="replyText" class="form-label">Reply:</label>
+                        <textarea class="form-control" id="replyText" rows="4"></textarea>
+                    </div>
+                    <div id="saveStatus" class="alert d-none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-success" id="acceptReplyBtn">Accept</button>
+                    <button type="button" class="btn btn-primary" id="saveEditBtn">Save Edit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -118,7 +150,11 @@
             currentVideoId: null,
             currentSnapshotId: null,
             embeddings: null,
-            comments: null
+            comments: null,
+            replyManagement: {
+                currentCommentId: null,
+                originalSuggestedReply: ''
+            }
         };
 
         // Utility functions
@@ -362,9 +398,13 @@
                     document.querySelector('.search-section').classList.remove('disabled');
                     document.querySelector('.sentiment-section').classList.remove('disabled');
                     document.querySelector('.action-buttons').classList.remove('disabled');
+                    document.querySelector('.reply-management-section').classList.remove('disabled');
 
-                    // Get existing data
-                    await updateSentimentSummary();
+                    // Load existing data
+                    await Promise.all([
+                        updateSentimentSummary(),
+                        loadExistingReplies()  // Add this line
+                    ]);
                     return;
                 }
 
@@ -400,9 +440,7 @@
 
                     if (batchData.status === 'completed') {
                         processing = false;
-                        console.log('Batch processing completed with data:', batchData); // Debug log
-                        state.currentSnapshotId = batchData.snapshot_id;  // Store the snapshot ID;
-                        console.log('Stored snapshot ID:', state.currentSnapshotId); // Debug log
+                        state.currentSnapshotId = batchData.snapshot_id;
 
                         // Show completion message if provided
                         if (batchData.message) {
@@ -418,13 +456,20 @@
                         // Clear previous results
                         document.getElementById('search_results').innerHTML = '';
 
-                        // Enable all sections including PDF download
+                        // Enable all sections
                         document.querySelector('.search-section').classList.remove('disabled');
                         document.querySelector('.sentiment-section').classList.remove('disabled');
                         document.querySelector('.action-buttons').classList.remove('disabled');
+                        document.querySelector('.reply-management-section').classList.remove('disabled');
+
+                        // Initialize reply management
+                        analyzeCommentsForReplies();
 
                         // After successful video processing
-                        await updateSentimentSummary();
+                        await Promise.all([
+                            updateSentimentSummary(),
+                            loadExistingReplies()  // Add this line
+                        ]);
                     }
 
                     // Add small delay between batches
@@ -525,7 +570,279 @@
             return '';
         }
 
-        // Add both event listeners
+        async function loadExistingReplies() {
+            if (!state.currentVideoId || !state.currentSnapshotId) return;
+
+            try {
+                const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        snapshot_id: state.currentSnapshotId
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to load replies');
+                }
+
+                const results = await response.json();
+                if (results && results.length > 0) {
+                    displayResults(results);
+                }
+            } catch (error) {
+                console.error('Error loading replies:', error);
+            }
+        }
+
+        async function analyzeCommentsForReplies() {
+            try {
+                const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
+                    method: 'POST'
+                });
+                const results = await response.json();
+
+                if (response.ok) {
+                    displayResults(results);
+                } else {
+                    throw new Error(results.error || 'Failed to analyze comments');
+                }
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        function displayResults(comments) {
+            const commentsList = document.getElementById('commentsList');
+            const resultsSection = document.getElementById('resultsSection');
+
+            // Check if elements exist
+            if (!commentsList) {
+                console.error('Comments list element not found');
+                return;
+            }
+
+            // Clear existing comments
+            commentsList.innerHTML = '';
+
+            // Only try to remove 'd-none' if resultsSection exists
+            if (resultsSection) {
+                resultsSection.classList.remove('d-none');
+            }
+
+            if (!comments || comments.length === 0) {
+                commentsList.innerHTML = '<div class="alert alert-info">No comments found that need replies.</div>';
+                return;
+            }
+
+            comments.forEach(comment => {
+                const card = document.createElement('div');
+                card.className = 'card mb-3';
+                card.setAttribute('data-comment-id', comment.comment_id);
+                card.setAttribute('data-priority-score', comment.priority_score || 0);
+
+                card.innerHTML = `
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="card-subtitle text-muted">@${comment.author}</h6>
+                        <span class="reply-status badge ${comment.status ? getBadgeClass(comment.status) : 'bg-warning'}">
+                            ${comment.status || 'PENDING'}
+                        </span>
+                    </div>
+                    <p class="card-text">${comment.text}</p>
+                    ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">Priority: ${comment.priority_score?.toFixed(1) || '0.0'}</span>
+                        <button class="btn btn-primary btn-sm suggest-reply">
+                            Suggest Reply
+                        </button>
+                    </div>
+                </div>
+            `;
+
+                const suggestBtn = card.querySelector('.suggest-reply');
+                if (suggestBtn) {
+                    suggestBtn.addEventListener('click', () => suggestReply(comment.comment_id));
+                }
+
+                commentsList.appendChild(card);
+            });
+        }
+
+        function getBadgeClass(status) {
+            switch (status) {
+                case 'ACCEPTED':
+                    return 'bg-success';
+                case 'EDITED':
+                    return 'bg-info';
+                default:
+                    return 'bg-warning';
+            }
+        }
+
+        function suggestReply(commentId) {
+            state.replyManagement.currentCommentId = commentId;
+            const loadingToast = showToast('Generating reply...', 'info');
+
+            fetch(`/reply-management/suggest-reply/${commentId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+
+                    // Store in state instead of local variable
+                    state.replyManagement.originalSuggestedReply = data.suggested_reply;
+
+                    // Update modal content
+                    document.getElementById('originalComment').innerHTML = `
+                    <strong>Author:</strong> ${data.author}<br>
+                    <strong>Comment:</strong> ${data.comment_text}<br>
+                    ${data.reason ? `<strong>Reason for Reply:</strong> ${data.reason}<br>` : ''}
+                `;
+                    document.getElementById('replyText').value = data.suggested_reply;
+
+                    // Clear any previous status messages
+                    const saveStatus = document.getElementById('saveStatus');
+                    saveStatus.classList.add('d-none');
+                    saveStatus.textContent = '';
+
+                    // Show the modal
+                    const modal = new bootstrap.Modal(document.getElementById('replyModal'));
+                    modal.show();
+                })
+                .catch(error => {
+                    showToast(error.message || 'Error generating reply', 'error');
+                })
+                .finally(() => {
+                    if (loadingToast) {
+                        loadingToast.hide();
+                    }
+                });
+        }
+
+        function saveReply(isEdited) {
+            if (!state.replyManagement.currentCommentId) return;
+
+            const replyText = document.getElementById('replyText').value.trim();
+            if (!replyText) {
+                showToast('Reply text cannot be empty', 'error');
+                return;
+            }
+
+            const commentCard = document.querySelector(`[data-comment-id="${state.replyManagement.currentCommentId}"]`);
+            const priorityScore = commentCard ? parseFloat(commentCard.getAttribute('data-priority-score')) : 0;
+            const saveStatus = document.getElementById('saveStatus');
+            saveStatus.textContent = 'Saving...';
+            saveStatus.classList.remove('d-none', 'alert-success', 'alert-danger');
+            saveStatus.classList.add('alert-info');
+
+            // Use state.replyManagement.currentCommentId instead of currentCommentId
+            fetch(`/reply-management/save-reply/${state.replyManagement.currentCommentId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    reply: replyText,
+                    is_edited: isEdited,
+                    suggested_reply: state.replyManagement.originalSuggestedReply,
+                    priority_score: priorityScore
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+
+                    saveStatus.textContent = 'Reply saved successfully!';
+                    saveStatus.classList.remove('alert-info', 'alert-danger');
+                    saveStatus.classList.add('alert-success');
+
+                    // Update the UI to reflect the saved state
+                    updateCommentStatus(state.replyManagement.currentCommentId, data.status);
+
+                    // Close the modal after a short delay
+                    setTimeout(() => {
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('replyModal'));
+                        modal.hide();
+                        cleanupReplyManagement();
+                    }, 1500);
+                })
+                .catch(error => {
+                    saveStatus.textContent = error.message || 'Error saving reply';
+                    saveStatus.classList.remove('alert-info', 'alert-success');
+                    saveStatus.classList.add('alert-danger');
+                });
+        }
+
+        function updateCommentStatus(commentId, status) {
+            // Find the comment row and update its status
+            const commentRow = document.querySelector(`[data-comment-id="${commentId}"]`);
+            if (commentRow) {
+                const statusBadge = commentRow.querySelector('.reply-status');
+                if (statusBadge) {
+                    statusBadge.textContent = status;
+                    statusBadge.classList.remove('bg-warning', 'bg-success', 'bg-info');
+
+                    switch (status) {
+                        case 'ACCEPTED':
+                            statusBadge.classList.add('bg-success');
+                            break;
+                        case 'EDITED':
+                            statusBadge.classList.add('bg-info');
+                            break;
+                        default:
+                            statusBadge.classList.add('bg-warning');
+                    }
+                }
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const toastContainer = document.getElementById('toastContainer');
+            if (!toastContainer) {
+                const container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.style.position = 'fixed';
+                container.style.top = '20px';
+                container.style.right = '20px';
+                container.style.zIndex = '1050';
+                document.body.appendChild(container);
+            }
+
+            const toastElement = document.createElement('div');
+            toastElement.className = `toast align-items-center text-white bg-${type === 'error' ? 'danger' : type}`;
+            toastElement.setAttribute('role', 'alert');
+            toastElement.setAttribute('aria-live', 'assertive');
+            toastElement.setAttribute('aria-atomic', 'true');
+
+            toastElement.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        `;
+
+            document.getElementById('toastContainer').appendChild(toastElement);
+            const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+            toast.show();
+            return toast;
+        }
+
+        function cleanupReplyManagement() {
+            state.replyManagement.currentCommentId = null;
+            state.replyManagement.originalSuggestedReply = '';
+            document.getElementById('replyText').value = '';
+            const saveStatus = document.getElementById('saveStatus');
+            saveStatus.classList.add('d-none');
+            saveStatus.textContent = '';
+        }
+
+        // Event listeners
         document.getElementById('search_term').addEventListener('input', searchComments);
         document.getElementById('search_term').addEventListener('input', function (e) {
             if (!e.target.value.trim()) {
@@ -533,31 +850,51 @@
             }
         });
 
-        // Event listeners
         document.getElementById('video_id').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') processVideo();
         });
 
-        // Add event listener for the select
+        document.getElementById('replyModal').addEventListener('hidden.bs.modal', function () {
+            cleanupReplyManagement();
+        });
+
         document.getElementById('results_limit').addEventListener('change', function () {
             const searchTerm = document.getElementById('search_term').value.trim();
             if (searchTerm) {
                 searchComments();  // Trigger new search with updated limit
             }
         });
-        document.getElementById('search_term').addEventListener('input', searchComments);
-        document.getElementById('processVideoBtn').addEventListener('click', processVideo);
 
-        // Check for video_id in URL parameters on page load
-        document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('processVideoBtn').addEventListener('click', processVideo);
+        acceptReplyBtn.addEventListener('click', () => saveReply(false));
+        saveEditBtn.addEventListener('click', () => saveReply(true));
+
+        document.addEventListener('DOMContentLoaded', async function () {
+            const acceptReplyBtn = document.getElementById('acceptReplyBtn');
+            const saveEditBtn = document.getElementById('saveEditBtn');
             const urlParams = new URLSearchParams(window.location.search);
             const videoId = urlParams.get('video_id');
             const snapshotId = urlParams.get('snapshot_id');
+
             if (videoId) {
                 document.getElementById('video_id').value = videoId;
                 state.currentVideoId = videoId;
-                state.currentSnapshotId = snapshotId;  // Make sure this is set
-                processVideo();
+                state.currentSnapshotId = snapshotId;
+
+                // Create YouTube embed
+                createYouTubeEmbed(videoId);
+
+                // Enable sections
+                document.querySelector('.search-section').classList.remove('disabled');
+                document.querySelector('.sentiment-section').classList.remove('disabled');
+                document.querySelector('.action-buttons').classList.remove('disabled');
+                document.querySelector('.reply-management-section').classList.remove('disabled');
+
+                // Load existing data
+                await Promise.all([
+                    updateSentimentSummary(),
+                    loadExistingReplies()
+                ]);
             }
         });
     </script>
