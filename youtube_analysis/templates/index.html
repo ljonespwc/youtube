@@ -600,7 +600,11 @@
         async function analyzeCommentsForReplies() {
             try {
                 const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
-                    method: 'POST'
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'  // Add this line
+                    },
+                    body: JSON.stringify({})  // Add empty object as body
                 });
                 const results = await response.json();
 
