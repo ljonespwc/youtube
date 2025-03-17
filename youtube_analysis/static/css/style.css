@@ -168,6 +168,41 @@ button:hover {
 }
 
 /*******************************
+ * Comment Priority Filter
+ *******************************/
+ 
+.priority-filter {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 20px;
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.priority-filter label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.priority-filter .form-range {
+    margin-bottom: 8px;
+}
+
+#priorityValue {
+    font-weight: bold;
+    color: #3498db;
+    margin-left: 10px;
+}
+
+.filter-status {
+    font-style: italic;
+}
+
+/*******************************
  * Progress & Loading Indicators
  *******************************/
 .progress-bar {

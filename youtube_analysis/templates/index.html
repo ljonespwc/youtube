@@ -85,6 +85,12 @@
 
 <div class="reply-management-section disabled">
     <h2>Reply Management</h2>
+
+    <div class="priority-filter">
+        <label for="prioritySlider">Comment Priority: <span id="priorityValue">3</span></label>
+        <input type="range" id="prioritySlider" min="1" max="10" value="3" step="0.5" class="form-range">
+        <small class="text-muted">Only showing comments with priority ≥ <span id="priorityValueSmall">3</span></small>
+    </div>
     
     <!-- Pending Comments -->
     <div id="pendingComments" class="comment-section mb-4">
@@ -280,6 +286,60 @@
             `;
             } catch (error) {
                 summaryDiv.innerHTML = `<div class="error">Error loading sentiment analysis</div>`;
+            }
+        }
+
+        // Priority filtering logic
+        function setupPriorityFilter() {
+            const prioritySlider = document.getElementById('prioritySlider');
+            const priorityValue = document.getElementById('priorityValue');
+            const priorityValueSmall = document.getElementById('priorityValueSmall');
+
+            // Initial filter on page load
+            filterCommentsByPriority(parseFloat(prioritySlider.value));
+
+            // Update filter when slider changes
+            prioritySlider.addEventListener('input', function () {
+                const threshold = parseFloat(this.value);
+                priorityValue.textContent = threshold;
+                priorityValueSmall.textContent = threshold;
+                filterCommentsByPriority(threshold);
+            });
+        }
+
+        function filterCommentsByPriority(threshold) {
+            // Only filter comments in the pending section
+            const pendingSection = document.getElementById('pendingComments');
+            const commentCards = pendingSection.querySelectorAll('.card');
+
+            let visibleCount = 0;
+            let hiddenCount = 0;
+
+            commentCards.forEach(card => {
+                const priorityScore = parseFloat(card.getAttribute('data-priority-score') || '0');
+                if (priorityScore >= threshold) {
+                    card.style.display = 'block';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                    hiddenCount++;
+                }
+            });
+
+            // Update UI to show how many comments are filtered
+            const filterStatus = pendingSection.querySelector('.filter-status') ||
+                document.createElement('div');
+            filterStatus.className = 'filter-status text-muted small mt-2';
+
+            if (hiddenCount > 0) {
+                filterStatus.textContent = `${hiddenCount} comment${hiddenCount !== 1 ? 's' : ''} hidden by priority filter`;
+                if (!pendingSection.querySelector('.filter-status')) {
+                    pendingSection.querySelector('h4').after(filterStatus);
+                }
+            } else {
+                if (pendingSection.querySelector('.filter-status')) {
+                    pendingSection.querySelector('.filter-status').remove();
+                }
             }
         }
 
@@ -648,6 +708,10 @@
             const postedCount = commentsByStatus.posted.length;
             document.querySelector('.count-badge').textContent = postedCount;
 
+            // After all the comments are added to their sections, apply the priority filter
+            const priorityThreshold = parseFloat(document.getElementById('prioritySlider').value);
+            filterCommentsByPriority(priorityThreshold);
+
             // Show/hide Load More button based on state
             const loadMoreBtn = document.getElementById('loadMoreBtn');
             loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
@@ -988,6 +1052,9 @@
             const urlParams = new URLSearchParams(window.location.search);
             const videoId = urlParams.get('video_id');
             const snapshotId = urlParams.get('snapshot_id');
+
+            // Setup priority filter
+            setupPriorityFilter();
 
             if (videoId) {
                 document.getElementById('video_id').value = videoId;
