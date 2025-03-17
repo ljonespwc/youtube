@@ -263,29 +263,117 @@
             }
         }
 
+        // Video processing DOM element references
+        const elements = {
+            progressContainer: document.getElementById('progress_container'),
+            progressFill: document.getElementById('progress_fill'),
+            processingStatus: document.getElementById('processing_status'),
+            loadMoreBtn: document.getElementById('loadMoreBtn'),
+            searchResults: document.getElementById('search_results'),
+            videoInput: document.getElementById('video_id'),
+            container: document.querySelector('.container'),
+            inputGroup: document.querySelector('.input-group')
+        };
+
+        // Utility functions
+        function showAlert(message, type = 'info') {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        `;
+            elements.container.insertBefore(alertDiv, elements.inputGroup);
+        }
+
+        function enableSections() {
+            const sections = ['search-section', 'sentiment-section',
+                'action-buttons', 'reply-management-section'];
+            sections.forEach(section => {
+                document.querySelector(`.${section}`).classList.remove('disabled');
+            });
+        }
+
+        function updateProgress(processed, total, message = null) {
+            const percentage = Math.min(100, Math.round((processed / total) * 100));
+            elements.progressFill.style.width = `${percentage}%`;
+            elements.progressFill.querySelector('.progress-text').textContent = `${percentage}%`;
+            if (message) {
+                elements.processingStatus.textContent = message;
+            }
+        }
+
+        function hideProgressBar(delay = 2000) {
+            setTimeout(() => {
+                elements.progressContainer.style.display = 'none';
+            }, delay);
+        }
+
+        // Status handlers
+        const statusHandlers = {
+            comments_added: async (data) => {
+                updateProgress(data.total_processed, data.total_to_process);
+                elements.processingStatus.textContent = `Processed ${data.total_new_comments} new comments`;
+
+                showAlert(data.message);
+                enableSections();
+
+                elements.loadMoreBtn.style.display = 'block';
+                await updateSentimentSummary();
+                hideProgressBar();
+            },
+
+            already_processed: async (data) => {
+                elements.progressContainer.style.display = 'none';
+                if (data.message) {
+                    showAlert(data.message);
+                }
+
+                state.currentSnapshotId = data.snapshot_id;
+                enableSections();
+
+                await Promise.all([
+                    updateSentimentSummary(),
+                    loadExistingReplies()
+                ]);
+                hideProgressBar(0);
+            },
+
+            initiated: async (data) => {
+                if (data.will_be_capped) {
+                    showAlert(
+                        `This video has ${data.total_comments.toLocaleString()} total comments (including replies). ` +
+                        `Analysis will be capped at ${data.max_comments.toLocaleString()} top-level comments.`,
+                        'warning'
+                    );
+                }
+
+                state.currentSnapshotId = data.snapshot_id;
+                state.replyManagement.currentOffset = 0;
+                state.replyManagement.hasMore = true;
+                elements.loadMoreBtn.style.display = 'block';
+
+                return true; // Continue with batch processing
+            }
+        };
+
+        // Main process video function
         async function processVideo() {
-            const userInput = document.getElementById('video_id').value.trim();
-            const videoId = extractVideoId(userInput);
+            const videoId = extractVideoId(elements.videoInput.value.trim());
 
             if (!videoId) {
                 showError('youtube_player', 'Please enter a valid YouTube Video URL or ID');
                 return;
             }
 
-            // Update the input field with the extracted ID (optional)
-            document.getElementById('video_id').value = videoId;
+            elements.videoInput.value = videoId;
 
             try {
-                // Show progress bar
-                const progressContainer = document.getElementById('progress_container');
-                const progressFill = document.getElementById('progress_fill');
-                const processingStatus = document.getElementById('processing_status');
-                progressContainer.style.display = 'block';
-
+                elements.progressContainer.style.display = 'block';
                 state.currentVideoId = videoId;
                 createYouTubeEmbed(videoId);
 
-                // Start the initial processing
+                // Initial processing
                 const initResponse = await fetch('/process_video', {
                     method: 'POST',
                     headers: {
@@ -296,158 +384,63 @@
 
                 const initData = await initResponse.json();
                 if (!initResponse.ok) {
-                    // Show error in a flash-message style
-                    const errorDiv = document.createElement('div');
-                    errorDiv.className = 'alert alert-danger alert-dismissible fade show';
-                    errorDiv.innerHTML = `
-                    ${initData.error}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                `;
-                    document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.input-group'));
-
-                    // Hide progress bar if showing
-                    document.getElementById('progress_container').style.display = 'none';
+                    showAlert(initData.error, 'danger');
+                    elements.progressContainer.style.display = 'none';
                     return;
                 }
 
-                if (initData.status === 'comments_added') {
-                    // Show progress for new comments
-                    const progressContainer = document.getElementById('progress_container');
-                    const progressFill = document.getElementById('progress_fill');
-                    const processingStatus = document.getElementById('processing_status');
-                    
-                    progressContainer.style.display = 'block';
-                    progressFill.style.width = '100%';  // Show complete
-                    progressFill.querySelector('.progress-text').textContent = '100%';
-                    processingStatus.textContent = 
-                        `Processed ${initData.total_new_comments} new comments`;
-
-                    // Show message about new comments
-                    const messageDiv = document.createElement('div');
-                    messageDiv.className = 'alert alert-info alert-dismissible fade show';
-                    messageDiv.innerHTML = `
-                        ${initData.message}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    `;
-                    document.querySelector('.container').insertBefore(messageDiv, document.querySelector('.input-group'));
-
-                    // Don't clear existing results
-                    document.querySelector('.search-section').classList.remove('disabled');
-                    document.querySelector('.sentiment-section').classList.remove('disabled');
-                    document.querySelector('.action-buttons').classList.remove('disabled');
-                    document.querySelector('.reply-management-section').classList.remove('disabled');
-
-                    // Show Load More Comments button
-                    const loadMoreBtn = document.getElementById('loadMoreBtn');
-                    loadMoreBtn.style.display = 'block';
-                    
-                    // Update sentiment summary only
-                    await updateSentimentSummary();
-                    return;
+                // Handle initial status
+                const handler = statusHandlers[initData.status];
+                if (handler) {
+                    const continueBatch = await handler(initData);
+                    if (!continueBatch) return;
                 }
 
-                // If video exists and has a snapshot, use that
-                if (initData.status === 'already_processed') {
-                    console.log('Using existing snapshot:', initData.snapshot_id);
-                    state.currentSnapshotId = initData.snapshot_id;
-                    progressContainer.style.display = 'none';
+                // Batch processing for new videos
+                if (initData.status === 'initiated') {
+                    let processing = true;
+                    while (processing) {
+                        const batchResponse = await fetch(`/process_batch/${videoId}`, {
+                            method: 'POST'
+                        });
+                        const batchData = await batchResponse.json();
 
-                    if (initData.message) {
-                        const messageDiv = document.createElement('div');
-                        messageDiv.className = 'alert alert-info alert-dismissible fade show';
-                        messageDiv.innerHTML = `
-                            ${initData.message}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        `;
-                        document.querySelector('.container').insertBefore(messageDiv, document.querySelector('.input-group'));
-                    }
-
-                    // Enable all sections and load data
-                    document.querySelector('.search-section').classList.remove('disabled');
-                    document.querySelector('.sentiment-section').classList.remove('disabled');
-                    document.querySelector('.action-buttons').classList.remove('disabled');
-                    document.querySelector('.reply-management-section').classList.remove('disabled');
-
-                    await Promise.all([
-                        updateSentimentSummary(),
-                        loadExistingReplies()
-                    ]);
-                    return;
-                }
-
-                // Show warning if video will be capped
-                if (initData.will_be_capped) {
-                    const warningDiv = document.createElement('div');
-                    warningDiv.className = 'alert alert-warning alert-dismissible fade show';
-                    warningDiv.innerHTML = `
-                        This video has ${initData.total_comments.toLocaleString()} total comments (including replies). Analysis will be capped at ${initData.max_comments.toLocaleString()} top-level comments.
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    `;
-                    document.querySelector('.container').insertBefore(warningDiv, document.querySelector('.input-group'));
-                }
-
-                // Start batch processing
-                let processing = true;
-                while (processing) {
-                    const batchResponse = await fetch(`/process_batch/${videoId}`, {
-                        method: 'POST'
-                    });
-                    const batchData = await batchResponse.json();
-
-                    if (!batchResponse.ok) {
-                        throw new Error(batchData.error || 'Failed to process batch');
-                    }
-
-                    // Update progress display
-                    progressFill.style.width = `${Math.min(100, (batchData.processed / batchData.total) * 100)}%`;
-                    progressFill.querySelector('.progress-text').textContent =
-                        `${Math.min(100, Math.round((batchData.processed / batchData.total) * 100))}%`;
-                    processingStatus.textContent =
-                        `Processing transcript and comments... ${batchData.processed}/${batchData.total}`;
-
-                    if (batchData.status === 'completed') {
-                        processing = false;
-                        state.currentSnapshotId = batchData.snapshot_id;
-
-                        // Show completion message if provided
-                        if (batchData.message) {
-                            const messageDiv = document.createElement('div');
-                            messageDiv.className = 'alert alert-info alert-dismissible fade show';
-                            messageDiv.innerHTML = `
-                                ${batchData.message}
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            `;
-                            document.querySelector('.container').insertBefore(messageDiv, document.querySelector('.input-group'));
+                        if (!batchResponse.ok) {
+                            throw new Error(batchData.error || 'Failed to process batch');
                         }
 
-                        // Clear previous results
-                        document.getElementById('search_results').innerHTML = '';
+                        updateProgress(
+                            batchData.processed,
+                            batchData.total,
+                            `Processing transcript and comments... ${batchData.processed}/${batchData.total}`
+                        );
 
-                        // Enable all sections
-                        document.querySelector('.search-section').classList.remove('disabled');
-                        document.querySelector('.sentiment-section').classList.remove('disabled');
-                        document.querySelector('.action-buttons').classList.remove('disabled');
-                        document.querySelector('.reply-management-section').classList.remove('disabled');
+                        if (batchData.status === 'completed') {
+                            processing = false;
 
-                        // Reset reply management state
-                        state.replyManagement.currentOffset = 0;
-                        state.replyManagement.hasMore = true;
+                            if (batchData.message) {
+                                showAlert(batchData.message);
+                            }
 
-                        // Show Load More Comments button
-                        const loadMoreBtn = document.getElementById('loadMoreBtn');
-                        loadMoreBtn.style.display = 'block';
+                            elements.searchResults.innerHTML = '';
+                            enableSections();
 
-                        // Only update sentiment summary
-                        await updateSentimentSummary();
+                            // Reset reply management state
+                            state.replyManagement.currentOffset = 0;
+                            state.replyManagement.hasMore = true;
+                            elements.loadMoreBtn.style.display = 'block';
+
+                            await updateSentimentSummary();
+                            hideProgressBar();
+                        }
+
+                        await new Promise(resolve => setTimeout(resolve, 1000));
                     }
-
-                    // Add small delay between batches
-                    await new Promise(resolve => setTimeout(resolve, 1000));
                 }
 
             } catch (error) {
                 showError('youtube_player', `Error: ${error.message}`);
-                document.getElementById('progress_container').style.display = 'none';
+                elements.progressContainer.style.display = 'none';
             }
         }
 

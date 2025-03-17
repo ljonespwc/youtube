@@ -133,7 +133,7 @@ def process_video():
                 'total_new_comments': total_new_comments,
                 'total_processed': processed_count,
                 'total_to_process': total_to_process,
-                'message': f'Added and processed {total_new_comments} new comments. Click "Load More Comments" to analyze them for replies.'
+                'message': f'Added and processed {total_new_comments} new comments. Click "Generate More Replies" to analyze them.'
             })
 
         # If we have both video and snapshot, and snapshot is unprocessed, continue with processing
