@@ -54,25 +54,6 @@
     <div class="sentiment-summary"></div>
 </div>
 
-<div class="search-section disabled">
-    <h2>Search Comments</h2>
-    <div class="search-controls">
-        <div class="search-input">
-            <input type="text" id="search_term" placeholder="Search term">
-        </div>
-        <div class="results-config">
-            <label for="results_limit">Show results:</label>
-            <select id="results_limit">
-                <option value="5">5</option>
-                <option value="10" selected>10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-            </select>
-        </div>
-    </div>
-    <div id="search_results"></div>
-</div>
-
 <div class="action-buttons disabled">
     <button id="loadMoreBtn" class="btn btn-primary" style="display: none;">
         <span class="button-text">Generate More Replies</span>
@@ -148,8 +129,6 @@
         const state = {
             currentVideoId: null,
             currentSnapshotId: null,
-            embeddings: null,
-            comments: null,
             replyManagement: {
                 currentCommentId: null,
                 originalSuggestedReply: '',
@@ -349,7 +328,6 @@
             progressFill: document.getElementById('progress_fill'),
             processingStatus: document.getElementById('processing_status'),
             loadMoreBtn: document.getElementById('loadMoreBtn'),
-            searchResults: document.getElementById('search_results'),
             videoInput: document.getElementById('video_id'),
             container: document.querySelector('.container'),
             inputGroup: document.querySelector('.input-group')
@@ -367,7 +345,7 @@
         }
 
         function enableSections() {
-            const sections = ['search-section', 'sentiment-section',
+            const sections = ['sentiment-section',
                 'action-buttons', 'reply-management-section'];
             sections.forEach(section => {
                 document.querySelector(`.${section}`).classList.remove('disabled');
@@ -535,82 +513,6 @@
                 timeout = setTimeout(later, wait);
             };
         };
-
-        const searchComments = debounce(async function () {
-            const resultsDiv = document.getElementById('search_results');
-            const MIN_SIMILARITY = 0.4; 
-
-            if (!state.currentVideoId) {
-                showError('search_results', 'Please process a video first');
-                return;
-            }
-
-            const searchTerm = document.getElementById('search_term').value.trim();
-            const limit = document.getElementById('results_limit').value;
-
-            if (!searchTerm) {
-                resultsDiv.innerHTML = '';
-                return;
-            }
-
-            try {
-                showLoading('search_results');
-                const response = await fetch('/search_comments', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: `video_id=${encodeURIComponent(state.currentVideoId)}&search_term=${encodeURIComponent(searchTerm)}&limit=${limit}&min_similarity=${MIN_SIMILARITY}`
-                });
-
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || 'Search failed');
-
-                function highlightSearchTerm(text) {
-                    const searchWords = searchTerm.toLowerCase().split(/\s+/);
-                    let highlightedText = text;
-
-                    searchWords.forEach(word => {
-                        if (word.length > 0) {
-                            const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                            const regex = new RegExp(`(${escapedWord})`, 'gi');
-                            highlightedText = highlightedText.replace(regex, '<mark>$1</mark>');
-                        }
-                    });
-
-                    return highlightedText;
-                }
-
-                resultsDiv.innerHTML = `
-                    <div class="search-summary">
-                        Showing ${data.shown_results} of ${data.total_matches} matches
-                    </div>
-                    ${data.results.map(([comment, score, sentiment]) => `
-                        <div class="search-result">
-                            <div class="comment ${getSentimentClass(sentiment)}">
-                                ${highlightSearchTerm(comment)}
-                            </div>
-                            <div class="score">Similarity: ${(score * 100).toFixed(1)}%</div>
-                        </div>
-                    `).join('')}
-                `;
-
-            } catch (error) {
-                showError('search_results', `Error: ${error.message}`);
-            }
-        }, 500);
-
-        // Add an immediate clear function
-        function clearSearchResults() {
-            document.getElementById('search_results').innerHTML = '';
-        }
-
-        // Add this helper function
-        function getSentimentClass(sentiment) {
-            if (sentiment <= -0.1) return 'negative-comment';
-            if (sentiment >= 0.1) return 'positive-comment';
-            return '';
-        }
 
         async function loadExistingReplies() {
             if (!state.currentVideoId) return;
@@ -1020,26 +922,12 @@
         }
 
         // Event listeners
-        document.getElementById('search_term').addEventListener('input', searchComments);
-        document.getElementById('search_term').addEventListener('input', function (e) {
-            if (!e.target.value.trim()) {
-                clearSearchResults();
-            }
-        });
-
         document.getElementById('video_id').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') processVideo();
         });
 
         document.getElementById('replyModal').addEventListener('hidden.bs.modal', function () {
             cleanupReplyManagement();
-        });
-
-        document.getElementById('results_limit').addEventListener('change', function () {
-            const searchTerm = document.getElementById('search_term').value.trim();
-            if (searchTerm) {
-                searchComments();  // Trigger new search with updated limit
-            }
         });
 
         document.getElementById('processVideoBtn').addEventListener('click', processVideo);
@@ -1065,7 +953,6 @@
                 createYouTubeEmbed(videoId);
 
                 // Enable sections
-                document.querySelector('.search-section').classList.remove('disabled');
                 document.querySelector('.sentiment-section').classList.remove('disabled');
                 document.querySelector('.action-buttons').classList.remove('disabled');
                 document.querySelector('.reply-management-section').classList.remove('disabled');

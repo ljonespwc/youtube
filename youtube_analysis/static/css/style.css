@@ -77,17 +77,6 @@ h2 {
     text-align: center;
 }
 
-.input-group-custom input[type="text"],
-.search-input input[type="text"] {
-    padding: 12px 15px;
-    margin: 8px 0;
-    border: 2px solid #ddd;
-    border-radius: 6px;
-    width: 300px;
-    font-size: 16px;
-    transition: border-color 0.3s ease;
-}
-
 input[type="text"]:focus {
     border-color: #3498db;
     outline: none;
@@ -281,69 +270,6 @@ button:hover {
 
 .positive-comment {
     background-color: rgba(46, 204, 113, 0.1);
-}
-
-/*******************************
- * Search
- *******************************/
-.search-controls {
-    display: flex;
-    gap: 20px;
-    align-items: center;
-    margin-bottom: 20px;
-}
-
-.search-result {
-    background: white;
-    padding: 15px;
-    margin: 15px 0;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.search-summary {
-    padding: 10px;
-    margin-bottom: 15px;
-    background: #f8f9fa;
-    border-radius: 4px;
-    color: #666;
-    font-size: 0.9em;
-}
-
-.results-config {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.results-config label {
-    color: #666;
-    font-size: 0.9em;
-}
-
-.results-config select {
-    padding: 8px 12px;
-    border: 2px solid #ddd;
-    border-radius: 6px;
-    font-size: 14px;
-    margin-left: 10px;
-}
-
-.results-config select:focus {
-    border-color: #3498db;
-    outline: none;
-    box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
-}
-
-mark {
-    background-color: rgba(255, 255, 0, 0.4);
-    padding: 0 2px;
-    border-radius: 2px;
-    color: inherit;
-}
-
-.search-result:hover mark {
-    background-color: rgba(255, 255, 0, 0.6);
 }
 
 /*******************************
