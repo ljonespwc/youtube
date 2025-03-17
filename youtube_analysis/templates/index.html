@@ -75,8 +75,9 @@
 
 <div class="action-buttons disabled">
     <button id="loadMoreBtn" class="btn btn-primary" style="display: none;">
-        Generate More Replies
-        <div class="spinner-border spinner-border-sm d-none" role="status">
+        <span class="button-text">Generate More Replies</span>
+        <span class="processing-details"></span>
+        <div class="spinner-border spinner-border-sm d-none ms-2" role="status">
             <span class="visually-hidden">Loading...</span>
         </div>
     </button>
@@ -643,10 +644,13 @@
         async function loadMoreComments() {
             const loadMoreBtn = document.getElementById('loadMoreBtn');
             const spinner = loadMoreBtn.querySelector('.spinner-border');
+            const buttonText = loadMoreBtn.querySelector('.button-text');
 
             try {
+                // Initial button state
                 loadMoreBtn.disabled = true;
                 spinner.classList.remove('d-none');
+                buttonText.textContent = 'Processing next batch of comments...';
 
                 const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
                     method: 'POST',
@@ -671,11 +675,18 @@
                 // Display new results in append mode
                 displayResults(data.results, true);
 
+                // Reset button after a short delay
+                setTimeout(() => {
+                    loadMoreBtn.disabled = false;
+                    spinner.classList.add('d-none');
+                    buttonText.textContent = 'Generate More Replies';
+                }, 1000);
+
             } catch (error) {
                 showToast(error.message, 'error');
-            } finally {
                 loadMoreBtn.disabled = false;
                 spinner.classList.add('d-none');
+                buttonText.textContent = 'Generate More Replies';
             }
         }
 
