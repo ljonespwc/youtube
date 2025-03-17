@@ -6,10 +6,10 @@ from .utils.transcript_service import TranscriptService
 from .utils.sentiment_service import SentimentService
 from .utils.embedding_service import EmbeddingService
 from .utils.clustering import cosine_similarity
-import numpy as np
 from pyyoutube import Api
 import os
 import uuid
+from datetime import datetime, timezone
 
 bp = Blueprint('main', __name__, template_folder='templates')
 
@@ -35,9 +35,9 @@ def get_user_guidance():
 def index():
     guidance = get_user_guidance()
     if guidance == 'first_time':
-        flash('👋 Enter a YouTube video URL or ID to create for first snapshot.', 'guidance-info')
+        flash('👋 Enter a YouTube video URL or ID to begin.', 'guidance-info')
     elif guidance == 'new_user':
-        flash('✅ Now create a second snapshot!', 'guidance-info')
+        flash('✅ Click "LOAD COMMENTS" to check for any new comments.', 'guidance-info')
     return render_template('index.html')
 
 @bp.route('/process_video', methods=['POST'])
@@ -51,41 +51,90 @@ def process_video():
         return jsonify({'error': 'Video ID is required'}), 400
     
     try:
-        # If snapshot_id is provided, we're viewing existing snapshot - skip limit check
-        if snapshot_id:
-            snapshot = VideoSnapshot.query.filter_by(
-                id=snapshot_id,
-                video_id=video_id,
-                user_id=current_user.id
-            ).first()
-        else:
-            # Only check limit for new snapshots
-            if not current_user.is_admin:
-                if current_user.snapshots_created >= current_user.max_snapshots:
-                    return jsonify({
-                        'error': 'Snapshot limit reached. Please contact support for more snapshots.'
-                    }), 403
-                current_user.snapshots_created += 1
-                db.session.commit()
-        
-        # Get video and the specific snapshot requested
+        # Get video and latest snapshot
         video = Video.query.filter_by(video_id=video_id, user_id=current_user.id).first()
-        
-        # If snapshot_id is provided, get that specific snapshot
-        if snapshot_id:
-            snapshot = VideoSnapshot.query.filter_by(
-                id=snapshot_id,
-                video_id=video_id,
-                user_id=current_user.id
-            ).first()
-            print(f"Found specific snapshot: {snapshot.id if snapshot else None}")
-        else:
-            # If no snapshot_id, get the latest one
-            snapshot = VideoSnapshot.query.filter_by(
-                video_id=video_id,
-                user_id=current_user.id
-            ).order_by(VideoSnapshot.created_at.desc()).first()
-            print(f"Found latest snapshot: {snapshot.id if snapshot else None}")
+        snapshot = VideoSnapshot.query.filter_by(
+            video_id=video_id,
+            user_id=current_user.id
+        ).order_by(VideoSnapshot.created_at.desc()).first()
+
+        # If we have a processed snapshot, check for new comments
+        if video and snapshot and snapshot.processed_comments > 0:
+            # Get latest comment timestamp and make it timezone-aware
+            latest_comment = Comment.query.filter_by(
+                snapshot_id=snapshot.id
+            ).order_by(Comment.created_at.desc()).first()
+
+            latest_timestamp = None
+            if latest_comment and latest_comment.created_at:
+                latest_timestamp = latest_comment.created_at.replace(tzinfo=timezone.utc)
+
+            # Get new comments from YouTube
+            new_comments = get_all_comment_threads(
+                api, 
+                video_id,
+                published_after=latest_timestamp,
+                max_comments=current_app.config['MAX_COMMENTS_TO_PROCESS']
+            )
+
+            if not new_comments:
+                return jsonify({
+                    'status': 'already_processed',
+                    'snapshot_id': snapshot.id,
+                    'message': 'No new comments found'
+                })
+
+            # Add new comments to database and process sentiment
+            total_new_comments = 0
+            processed_count = 0
+            total_to_process = sum(len(thread.items) for thread in new_comments)
+
+            for thread in new_comments:
+                for item in thread.items:
+                    # Create comment text and get embedding
+                    comment_text = item.snippet.topLevelComment.snippet.textDisplay
+                    embedding = embedding_service.create_embedding(comment_text)
+                    
+                    if embedding:
+                        # Get sentiment score
+                        sentiment_score, is_toxic = sentiment_service.analyze_comment(
+                            comment_text,
+                            embedding=embedding
+                        )
+                        
+                        comment = Comment(
+                            comment_id=item.snippet.topLevelComment.id,
+                            snapshot_comment_id=f"{snapshot.id}_{item.snippet.topLevelComment.id}",
+                            video_id=video_id,
+                            snapshot_id=snapshot.id,
+                            author=item.snippet.topLevelComment.snippet.authorDisplayName,
+                            text=comment_text,
+                            embedding=embedding,
+                            sentiment_score=sentiment_score,
+                            is_toxic=is_toxic,
+                            analyzed_for_replies=False
+                        )
+                        db.session.add(comment)
+                        total_new_comments += 1
+                    
+                    processed_count += 1
+                    if processed_count % 10 == 0:  # Update progress every 10 comments
+                        db.session.commit()  # Commit batch
+                        
+            # Final update
+            snapshot.total_comments += total_new_comments
+            snapshot.processed_comments += total_new_comments
+            db.session.commit()
+
+            return jsonify({
+                'status': 'comments_added',
+                'video_id': video_id,
+                'snapshot_id': snapshot.id,
+                'total_new_comments': total_new_comments,
+                'total_processed': processed_count,
+                'total_to_process': total_to_process,
+                'message': f'Added and processed {total_new_comments} new comments. Click "Load More Comments" to analyze them for replies.'
+            })
 
         # If we have both video and snapshot, and snapshot is unprocessed, continue with processing
         if video and snapshot and snapshot.processed_comments == 0:
@@ -107,13 +156,6 @@ def process_video():
                 'snapshot_id': snapshot.id,
                 'total_comments': snapshot.total_comments,
                 'will_be_capped': comment_count > current_app.config['MAX_COMMENTS_TO_PROCESS']
-            })
-
-        # If we have both video and snapshot, and snapshot is processed, return success
-        if video and snapshot and snapshot.processed_comments > 0:
-            return jsonify({
-                'status': 'already_processed',  # Changed from 'success'
-                'snapshot_id': snapshot.id      # Added snapshot_id
             })
 
         # If this is a new video, proceed with initial processing

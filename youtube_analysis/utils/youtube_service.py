@@ -1,9 +1,18 @@
 from pyyoutube import Api
 from typing import List, Optional
-import os
 from time import sleep
+from dateutil import parser
+from datetime import datetime
 
-def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_retries: int = 3, print_progress: bool = False, max_comments: int = None) -> List:
+def get_all_comment_threads(
+    api: Api, 
+    video_id: str, 
+    per_page: int = 100, 
+    max_retries: int = 3, 
+    print_progress: bool = False, 
+    max_comments: int = None,
+    published_after: datetime = None
+) -> List:
     """
     Fetch comment threads for a YouTube video up to a specified limit.
     
@@ -14,6 +23,7 @@ def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_re
         max_retries: Maximum number of retry attempts for failed requests (default: 3)
         print_progress: Whether to print progress messages
         max_comments: Maximum number of comments to fetch (optional)
+        published_after: Only fetch comments published after this datetime (optional)
     """
     if not video_id:
         raise ValueError("Video ID cannot be empty")
@@ -38,6 +48,16 @@ def get_all_comment_threads(api: Api, video_id: str, per_page: int = 100, max_re
             
             if not response or not response.items:
                 break
+            
+            # Filter comments by timestamp if needed
+            if published_after:
+                filtered_items = [
+                    item for item in response.items 
+                    if parser.parse(item.snippet.topLevelComment.snippet.publishedAt) > published_after
+                ]
+                if not filtered_items:
+                    break
+                response.items = filtered_items
             
             threads.append(response)
             total_comments += len(response.items)

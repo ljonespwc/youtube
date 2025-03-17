@@ -30,7 +30,7 @@
         <div class="col-md-8 text-center">
             <div class="input-group-custom"> <!-- renamed to avoid any Bootstrap conflict -->
                 <input type="text" id="video_id" placeholder="Enter YouTube Video URL or ID">
-                <button id="processVideoBtn">Process Video</button>
+                <button id="processVideoBtn">LOAD COMMENTS</button>
             </div>
         </div>
     </div>
@@ -48,6 +48,11 @@
 </div>
 
 <div id="youtube_player"></div>
+
+<div class="sentiment-section disabled">
+    <h2>Comment Sentiment</h2>
+    <div class="sentiment-summary"></div>
+</div>
 
 <div class="search-section disabled">
     <h2>Search Comments</h2>
@@ -70,16 +75,11 @@
 
 <div class="action-buttons disabled">
     <button id="loadMoreBtn" class="btn btn-primary" style="display: none;">
-        Load More Comments
+        Generate More Replies
         <div class="spinner-border spinner-border-sm d-none" role="status">
             <span class="visually-hidden">Loading...</span>
         </div>
     </button>
-</div>
-
-<div class="sentiment-section disabled">
-    <h2>Comment Sentiment</h2>
-    <div class="sentiment-summary"></div>
 </div>
 
 <div class="reply-management-section disabled">
@@ -310,22 +310,67 @@
                     return;
                 }
 
+                if (initData.status === 'comments_added') {
+                    // Show progress for new comments
+                    const progressContainer = document.getElementById('progress_container');
+                    const progressFill = document.getElementById('progress_fill');
+                    const processingStatus = document.getElementById('processing_status');
+                    
+                    progressContainer.style.display = 'block';
+                    progressFill.style.width = '100%';  // Show complete
+                    progressFill.querySelector('.progress-text').textContent = '100%';
+                    processingStatus.textContent = 
+                        `Processed ${initData.total_new_comments} new comments`;
+
+                    // Show message about new comments
+                    const messageDiv = document.createElement('div');
+                    messageDiv.className = 'alert alert-info alert-dismissible fade show';
+                    messageDiv.innerHTML = `
+                        ${initData.message}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    `;
+                    document.querySelector('.container').insertBefore(messageDiv, document.querySelector('.input-group'));
+
+                    // Don't clear existing results
+                    document.querySelector('.search-section').classList.remove('disabled');
+                    document.querySelector('.sentiment-section').classList.remove('disabled');
+                    document.querySelector('.action-buttons').classList.remove('disabled');
+                    document.querySelector('.reply-management-section').classList.remove('disabled');
+
+                    // Show Load More Comments button
+                    const loadMoreBtn = document.getElementById('loadMoreBtn');
+                    loadMoreBtn.style.display = 'block';
+                    
+                    // Update sentiment summary only
+                    await updateSentimentSummary();
+                    return;
+                }
+
                 // If video exists and has a snapshot, use that
                 if (initData.status === 'already_processed') {
                     console.log('Using existing snapshot:', initData.snapshot_id);
                     state.currentSnapshotId = initData.snapshot_id;
                     progressContainer.style.display = 'none';
 
-                    // Enable all sections
+                    if (initData.message) {
+                        const messageDiv = document.createElement('div');
+                        messageDiv.className = 'alert alert-info alert-dismissible fade show';
+                        messageDiv.innerHTML = `
+                            ${initData.message}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        `;
+                        document.querySelector('.container').insertBefore(messageDiv, document.querySelector('.input-group'));
+                    }
+
+                    // Enable all sections and load data
                     document.querySelector('.search-section').classList.remove('disabled');
                     document.querySelector('.sentiment-section').classList.remove('disabled');
                     document.querySelector('.action-buttons').classList.remove('disabled');
                     document.querySelector('.reply-management-section').classList.remove('disabled');
 
-                    // Load existing data
                     await Promise.all([
                         updateSentimentSummary(),
-                        loadExistingReplies()  // Add this line
+                        loadExistingReplies()
                     ]);
                     return;
                 }
@@ -358,7 +403,7 @@
                     progressFill.querySelector('.progress-text').textContent =
                         `${Math.min(100, Math.round((batchData.processed / batchData.total) * 100))}%`;
                     processingStatus.textContent =
-                        `Processing comments... ${batchData.processed}/${batchData.total}`;
+                        `Processing transcript and comments... ${batchData.processed}/${batchData.total}`;
 
                     if (batchData.status === 'completed') {
                         processing = false;
@@ -388,11 +433,12 @@
                         state.replyManagement.currentOffset = 0;
                         state.replyManagement.hasMore = true;
 
-                        // Initialize reply management and update sentiment
-                        await Promise.all([
-                            updateSentimentSummary(),
-                            analyzeCommentsForReplies()  // This will now load the first batch
-                        ]);
+                        // Show Load More Comments button
+                        const loadMoreBtn = document.getElementById('loadMoreBtn');
+                        loadMoreBtn.style.display = 'block';
+
+                        // Only update sentiment summary
+                        await updateSentimentSummary();
                     }
 
                     // Add small delay between batches
@@ -548,7 +594,6 @@
             const commentsList = document.getElementById('commentsList');
             const loadMoreBtn = document.getElementById('loadMoreBtn');
 
-            // Clear list if not appending
             if (!append) {
                 commentsList.innerHTML = '';
             }
@@ -562,6 +607,11 @@
             }
 
             comments.forEach(comment => {
+                // Skip if comment already displayed
+                if (document.querySelector(`[data-comment-id="${comment.comment_id}"]`)) {
+                    return;
+                }
+
                 const card = document.createElement('div');
                 card.className = 'card mb-3';
                 card.setAttribute('data-comment-id', comment.comment_id);
@@ -597,7 +647,6 @@
             loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
         }
 
-        // Add loadMoreComments function
         async function loadMoreComments() {
             const loadMoreBtn = document.getElementById('loadMoreBtn');
             const spinner = loadMoreBtn.querySelector('.spinner-border');
@@ -626,8 +675,8 @@
                 state.replyManagement.currentOffset = data.next_offset;
                 state.replyManagement.hasMore = data.has_more;
 
-                // Display new results
-                displayResults(data.results, true);  // true for append mode
+                // Display new results in append mode
+                displayResults(data.results, true);
 
             } catch (error) {
                 showToast(error.message, 'error');
@@ -822,7 +871,6 @@
         document.getElementById('saveReplyBtn').addEventListener('click', () => saveReply('saved'));
         document.getElementById('saveAndPostBtn').addEventListener('click', () => saveReply('posted'));
         document.getElementById('loadMoreBtn').addEventListener('click', loadMoreComments);
-
         document.addEventListener('DOMContentLoaded', async function () {
             const saveReplyBtn = document.getElementById('saveReplyBtn');
             const saveAndPostBtn = document.getElementById('saveAndPostBtn');
