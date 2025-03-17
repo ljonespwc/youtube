@@ -51,6 +51,7 @@ class Comment(db.Model):
     sentiment_score = db.Column(db.Float)
     is_toxic = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    analyzed_for_replies = db.Column(db.Boolean, default=False)
 
     @property
     def sentiment_category(self):
