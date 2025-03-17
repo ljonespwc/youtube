@@ -85,8 +85,27 @@
 
 <div class="reply-management-section disabled">
     <h2>Reply Management</h2>
-    <div id="resultsSection">
-        <div id="commentsList"></div>
+    
+    <!-- Pending Comments -->
+    <div id="pendingComments" class="comment-section mb-4">
+        <h4>Replies Pending Review</h4>
+        <div class="comments-list"></div>
+    </div>
+    
+    <!-- Saved Comments -->
+    <div id="savedComments" class="comment-section mb-4">
+        <h4>Saved Replies (Ready to Post)</h4>
+        <div class="comments-list"></div>
+    </div>
+    
+    <!-- Posted Comments (Initially Hidden) -->
+    <div id="postedComments" class="comment-section mb-4" style="display: none;">
+        <h4>
+            <a href="#" class="toggle-posted-comments">
+                Show comments with posted replies <span class="count-badge badge bg-success">0</span>
+            </a>
+        </h4>
+        <div class="comments-list"></div>
     </div>
 
     <!-- Reply Modal -->
@@ -585,60 +604,134 @@
         }
 
         function displayResults(comments, append = false) {
-            const commentsList = document.getElementById('commentsList');
-            const loadMoreBtn = document.getElementById('loadMoreBtn');
-
             if (!append) {
-                commentsList.innerHTML = '';
+                // Clear all sections
+                document.querySelectorAll('.comments-list').forEach(list => list.innerHTML = '');
             }
 
             if (!comments || comments.length === 0) {
-                if (!append) {
-                    commentsList.innerHTML = '<div class="alert alert-info">No comments found that need replies.</div>';
-                }
-                loadMoreBtn.style.display = 'none';
                 return;
             }
 
+            // Group comments by status
+            const commentsByStatus = {
+                pending: [],
+                saved: [],
+                posted: []
+            };
+
             comments.forEach(comment => {
-                // Skip if comment already displayed
-                if (document.querySelector(`[data-comment-id="${comment.comment_id}"]`)) {
-                    return;
+                const status = comment.status.toLowerCase();
+                if (status in commentsByStatus) {
+                    commentsByStatus[status].push(comment);
                 }
-
-                const card = document.createElement('div');
-                card.className = 'card mb-3';
-                card.setAttribute('data-comment-id', comment.comment_id);
-                card.setAttribute('data-priority-score', comment.priority_score);
-                card.setAttribute('data-suggested-reply', comment.suggested_reply || '');
-
-                card.innerHTML = `
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <h6 class="card-subtitle text-muted">@${comment.author}</h6>
-                        <span class="reply-status badge ${comment.status ? getBadgeClass(comment.status) : 'bg-warning'}">
-                            ${comment.status || 'PENDING'}
-                        </span>
-                    </div>
-                    <p class="card-text">${comment.text}</p>
-                    ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted small">Priority: ${comment.priority_score?.toFixed(1) || '0.0'}</span>
-                        <button class="btn btn-primary btn-sm show-reply">
-                            Show Reply
-                        </button>
-                    </div>
-                </div>
-            `;
-
-                const showBtn = card.querySelector('.show-reply');
-                showBtn.addEventListener('click', () => showReply(comment.comment_id));
-
-                commentsList.appendChild(card);
             });
 
-            // Update load more button visibility
-            loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
+            // Display comments in their respective sections
+            Object.entries(commentsByStatus).forEach(([status, statusComments]) => {
+                const sectionId = `${status}Comments`;
+                const section = document.getElementById(sectionId);
+                const commentsList = section.querySelector('.comments-list');
+
+                statusComments.forEach(comment => {
+                    // Skip if comment already displayed
+                    if (document.querySelector(`[data-comment-id="${comment.comment_id}"]`)) {
+                        return;
+                    }
+
+                    const card = createCommentCard(comment);
+                    commentsList.appendChild(card);
+                });
+            });
+
+            // Update posted comments count
+            const postedCount = commentsByStatus.posted.length;
+            document.querySelector('.count-badge').textContent = postedCount;
+        }
+
+        function createCommentCard(comment) {
+            const card = document.createElement('div');
+            card.className = 'card mb-3';
+            card.setAttribute('data-comment-id', comment.comment_id);
+            card.setAttribute('data-priority-score', comment.priority_score);
+            card.setAttribute('data-suggested-reply', comment.suggested_reply || '');  // Add this line
+
+            card.innerHTML = `
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="card-subtitle text-muted">@${comment.author}</h6>
+                    <span class="reply-status badge ${getBadgeClass(comment.status)}">
+                        ${comment.status}
+                    </span>
+                </div>
+                <p class="card-text">${comment.text}</p>
+                ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">Priority: ${comment.priority_score?.toFixed(1) || '0.0'}</span>
+                    <button class="btn btn-primary btn-sm show-reply">
+                        Show Reply
+                    </button>
+                </div>
+            </div>
+        `;
+
+            const showBtn = card.querySelector('.show-reply');
+            showBtn.addEventListener('click', () => showReply(comment.comment_id));
+
+            return card;
+        }
+
+        // Add toggle functionality for posted comments
+        document.querySelector('.toggle-posted-comments').addEventListener('click', function (e) {
+            e.preventDefault();
+            const postedSection = document.getElementById('postedComments');
+            const commentsList = postedSection.querySelector('.comments-list');
+            if (commentsList.style.display === 'none') {
+                commentsList.style.display = 'block';
+                this.textContent = 'Hide comments with posted replies ';
+            } else {
+                commentsList.style.display = 'none';
+                this.textContent = 'Show comments with posted replies ';
+            }
+            // Maintain the count badge
+            const countBadge = document.createElement('span');
+            countBadge.className = 'count-badge badge bg-success';
+            countBadge.textContent = document.querySelector('.count-badge').textContent;
+            this.appendChild(countBadge);
+        });
+
+        // Add function to move comment between sections
+        function moveComment(commentId, newStatus, newReplyText = null) {  // Add newReplyText parameter
+            const card = document.querySelector(`[data-comment-id="${commentId}"]`);
+            if (!card) return;
+
+            const sourceSection = card.closest('.comment-section');
+            const targetSection = document.getElementById(`${newStatus.toLowerCase()}Comments`);
+
+            if (newStatus === 'POSTED') {
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+
+            // Animate the move
+            card.style.transition = 'all 0.5s ease';
+            card.style.opacity = '0';
+            setTimeout(() => {
+                // Update the reply text if provided
+                if (newReplyText !== null) {
+                    card.setAttribute('data-suggested-reply', newReplyText);
+                }
+
+                targetSection.querySelector('.comments-list').appendChild(card);
+                card.style.opacity = '1';
+                // Update the status badge
+                const badge = card.querySelector('.reply-status');
+                badge.className = `reply-status badge ${getBadgeClass(newStatus)}`;
+                badge.textContent = newStatus;
+            }, 500);
         }
 
         async function loadMoreComments() {
@@ -764,18 +857,28 @@
                         throw new Error(data.error);
                     }
 
+                    // Update save status in modal
                     saveStatus.textContent = status === 'posted' ?
                         'Reply saved and will be posted!' :
                         'Reply saved successfully!';
                     saveStatus.classList.remove('alert-info', 'alert-danger');
                     saveStatus.classList.add('alert-success');
 
-                    updateCommentStatus(state.replyManagement.currentCommentId, data.status);
+                    // Move comment to appropriate section
+                    moveComment(state.replyManagement.currentCommentId, status, replyText);
 
+                    // Close modal after delay
                     setTimeout(() => {
                         const modal = bootstrap.Modal.getInstance(document.getElementById('replyModal'));
                         modal.hide();
                         cleanupReplyManagement();
+
+                        // If comment was posted, update the posted comments count
+                        if (status === 'posted') {
+                            const countBadge = document.querySelector('.count-badge');
+                            const currentCount = parseInt(countBadge.textContent);
+                            countBadge.textContent = currentCount + 1;
+                        }
                     }, 1500);
                 })
                 .catch(error => {
