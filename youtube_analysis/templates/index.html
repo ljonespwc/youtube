@@ -647,6 +647,10 @@
             // Update posted comments count
             const postedCount = commentsByStatus.posted.length;
             document.querySelector('.count-badge').textContent = postedCount;
+
+            // Show/hide Load More button based on state
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
+            loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
         }
 
         function createCommentCard(comment) {
