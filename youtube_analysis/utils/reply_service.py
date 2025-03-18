@@ -219,6 +219,17 @@ class ReplyService:
             score += 1.5
         if "high engagement" in lower_analysis:
             score += 1.0
+            
+        # 5. Like count (0-3 points)
+        like_count = getattr(comment, 'like_count', 0)
+        if like_count >= 50:
+            score += 3.0
+        elif like_count >= 20:
+            score += 2.0
+        elif like_count >= 5:
+            score += 1.0
+        elif like_count >= 1:
+            score += 0.5
         
         # Additional engagement signals from analysis
         engagement_terms = ['feedback', 'suggestion', 'important', 'please', 'help']
@@ -230,4 +241,4 @@ class ReplyService:
         
         # Normalize final score to 0-10 range
         normalized_score = min(score, 10.0)
-        return round(normalized_score, 2) 
+        return round(normalized_score, 2)

@@ -626,26 +626,29 @@
             card.className = 'card mb-3';
             card.setAttribute('data-comment-id', comment.comment_id);
             card.setAttribute('data-priority-score', comment.priority_score);
-            card.setAttribute('data-suggested-reply', comment.suggested_reply || '');  // Add this line
+            card.setAttribute('data-suggested-reply', comment.suggested_reply || '');
 
             card.innerHTML = `
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h6 class="card-subtitle text-muted">@${comment.author}</h6>
-                    <span class="reply-status badge ${getBadgeClass(comment.status)}">
-                        ${comment.status}
-                    </span>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="card-subtitle text-muted">@${comment.author}</h6>
+                        <span class="reply-status badge ${getBadgeClass(comment.status)}">
+                            ${comment.status}
+                        </span>
+                    </div>
+                    <p class="card-text">${comment.text}</p>
+                    ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">
+                            Priority: ${comment.priority_score?.toFixed(1) || '0.0'} 
+                            ${comment.like_count ? `• Likes: ${comment.like_count}` : ''}
+                        </span>
+                        <button class="btn btn-primary btn-sm show-reply">
+                            Show Reply
+                        </button>
+                    </div>
                 </div>
-                <p class="card-text">${comment.text}</p>
-                ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="text-muted small">Priority: ${comment.priority_score?.toFixed(1) || '0.0'}</span>
-                    <button class="btn btn-primary btn-sm show-reply">
-                        Show Reply
-                    </button>
-                </div>
-            </div>
-        `;
+                `;
 
             const showBtn = card.querySelector('.show-reply');
             showBtn.addEventListener('click', () => showReply(comment.comment_id));

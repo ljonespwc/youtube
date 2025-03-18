@@ -82,7 +82,8 @@ def analyze_comments(video_id):
                     'priority_score': comment_data['priority_score'],
                     'suggested_reply': comment_data['suggested_reply'],
                     'status': ReplyStatus.PENDING,
-                    'has_reply': True
+                    'has_reply': True,
+                    'like_count': comment.like_count
                 })
                 
         # Mark all comments in batch as analyzed
@@ -139,7 +140,8 @@ def suggest_reply(comment_id):
             'author': comment.author,
             'comment_text': comment.text,
             'reason': comment_data.get('reason'),
-            'sentiment_score': comment.sentiment_score
+            'sentiment_score': comment.sentiment_score,
+            'like_count': comment.like_count
         })
         
     except Exception as e:
@@ -305,7 +307,8 @@ def get_replies(video_id):
                     'priority_score': reply.priority_score,
                     'suggested_reply': reply.final_reply,
                     'status': reply.status,
-                    'has_reply': True
+                    'has_reply': True,
+                    'like_count': comment.like_count
                 })
         
         return jsonify({

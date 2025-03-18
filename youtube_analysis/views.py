@@ -303,7 +303,8 @@ def process_batch(video_id):
                     comments_to_process.append({
                         'id': comment_id,
                         'author': item.snippet.topLevelComment.snippet.authorDisplayName,
-                        'text': item.snippet.topLevelComment.snippet.textDisplay
+                        'text': item.snippet.topLevelComment.snippet.textDisplay,
+                        'like_count': item.snippet.topLevelComment.snippet.likeCount
                     })
                     if len(comments_to_process) >= remaining_to_process:
                         break
@@ -338,6 +339,9 @@ def process_batch(video_id):
                     embedding=embedding
                 )
                 
+                # Get the like count from comment data
+                like_count = comment_data.get('like_count', 0)
+                
                 comment = Comment(
                     comment_id=comment_data['id'],
                     snapshot_comment_id=f"{snapshot.id}_{comment_data['id']}",  # Make unique per snapshot
@@ -346,7 +350,8 @@ def process_batch(video_id):
                     text=comment_data['text'],
                     embedding=embedding,
                     sentiment_score=sentiment_score,
-                    is_toxic=is_toxic
+                    is_toxic=is_toxic,
+                    like_count=like_count
                 )
                 db.session.add(comment)
                 
