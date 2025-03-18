@@ -77,6 +77,17 @@ h2 {
     text-align: center;
 }
 
+.input-group-custom input[type="text"],
+.search-input input[type="text"] {
+    padding: 12px 15px;
+    margin: 8px 0;
+    border: 2px solid #ddd;
+    border-radius: 6px;
+    width: 300px;
+    font-size: 16px;
+    transition: border-color 0.3s ease;
+}
+
 input[type="text"]:focus {
     border-color: #3498db;
     outline: none;
