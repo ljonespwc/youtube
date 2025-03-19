@@ -1,6 +1,10 @@
 from openai import OpenAI
 import os
+import logging
 from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, NoTranscriptFound
+
+# Set up the logger
+logger = logging.getLogger(__name__)
 
 class TranscriptService:
     def __init__(self):
@@ -51,6 +55,9 @@ class TranscriptService:
     def get_reply_context(self, video_id: str) -> dict:
         """Get transcript and key points"""
         try:
+            logger.info(f"Getting transcript for video: {video_id}")
+            # Log environment info
+            logger.info(f"API Keys available: {bool(os.getenv('OPENAI_API_KEY'))}, {bool(os.getenv('YOUTUBE_API_KEY'))}")
             transcript = self.get_transcript(video_id)
             analysis = self.analyze_transcript(transcript)
             
@@ -64,7 +71,5 @@ class TranscriptService:
             }
             
         except Exception as e:
-            return {
-                'status': 'error',
-                'message': str(e)
-            }
+                logger.error(f"Error getting transcript: {str(e)}", exc_info=True)
+                return {'status': 'error', 'message': str(e)}
