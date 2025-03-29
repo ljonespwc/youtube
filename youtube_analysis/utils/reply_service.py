@@ -10,7 +10,7 @@ class ReplyService:
         self.max_retries = 3
         self.retry_delay = 1
         self.batch_size = 25
-        self.max_transcript_length = 20000  # New: Max characters for transcript
+        self.max_transcript_length = 10000  # New: Max characters for transcript
         
         # Updated system prompts for JSON output
         self.ANALYSIS_PROMPT = """You are an expert at analyzing YouTube comments.
