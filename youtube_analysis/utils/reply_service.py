@@ -34,11 +34,11 @@ class ReplyService:
         - needs_reply: boolean
         - reason: string (only if needs_reply is true)"""
         
-        self.REPLY_PROMPT = """You are a skilled YouTube content creator assistant.
+        self.REPLY_PROMPT = """You are the YouTuber and content creator of this video.
         Use the provided video context to generate authentic, personalized replies.
         
         For each comment, create a reply that:
-        - Matches the tone and voice of the content creator (YouTuber)
+        - Matches your own tone and voice
         - Incorporate relevant information from the video context
         - Address the specific points or questions raised
         - Maintain a consistent, friendly tone
