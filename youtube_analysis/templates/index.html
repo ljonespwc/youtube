@@ -28,7 +28,7 @@
 <div class="container">
     <div class="row justify-content-center">
         <div class="col-md-8 text-center">
-            <div class="input-group-custom"> <!-- renamed to avoid any Bootstrap conflict -->
+            <div class="input-group-custom">
                 <input type="text" id="video_id" placeholder="Enter YouTube Video URL or ID">
                 <button id="processVideoBtn">LOAD COMMENTS</button>
             </div>
@@ -72,19 +72,19 @@
         <input type="range" id="prioritySlider" min="1" max="10" value="3" step="0.5" class="form-range">
         <small class="text-muted">Only showing comments with priority ≥ <span id="priorityValueSmall">3</span></small>
     </div>
-    
+
     <!-- Pending Comments -->
     <div id="pendingComments" class="comment-section mb-4">
         <h4>Replies Pending Review</h4>
         <div class="comments-list"></div>
     </div>
-    
+
     <!-- Saved Comments -->
     <div id="savedComments" class="comment-section mb-4">
         <h4>Saved Replies (Ready to Post)</h4>
         <div class="comments-list"></div>
     </div>
-    
+
     <!-- Posted Comments (Initially Hidden) -->
     <div id="postedComments" class="comment-section mb-4" style="display: none;">
         <h4>
@@ -93,31 +93,6 @@
             </a>
         </h4>
         <div class="comments-list"></div>
-    </div>
-
-    <!-- Reply Modal -->
-    <div class="modal fade" id="replyModal" tabindex="-1" aria-labelledby="replyModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="replyModalLabel">Suggested Reply</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <div id="originalComment" class="mb-3 p-3 bg-light rounded"></div>
-                    <div class="mb-3">
-                        <label for="replyText" class="form-label">Reply:</label>
-                        <textarea class="form-control" id="replyText" rows="4"></textarea>
-                    </div>
-                    <div id="saveStatus" class="alert d-none"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-primary" id="saveReplyBtn">Save Only</button>
-                    <button type="button" class="btn btn-success" id="saveAndPostBtn" disabled>Save & Post Reply</button>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -623,35 +598,90 @@
 
         function createCommentCard(comment) {
             const card = document.createElement('div');
-            card.className = 'card mb-3';
+            card.className = 'comment-card';
             card.setAttribute('data-comment-id', comment.comment_id);
-            card.setAttribute('data-priority-score', comment.priority_score);
+            card.setAttribute('data-priority-score', comment.priority_score || 0);
             card.setAttribute('data-suggested-reply', comment.suggested_reply || '');
+            card.setAttribute('data-status', comment.status.toLowerCase());
+
+            // Create the card content
+            let likeDisplay = '';
+            if (comment.like_count && comment.like_count > 0) {
+                likeDisplay = `<span class="like-count">👍 ${comment.like_count}</span>`;
+            }
 
             card.innerHTML = `
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <h6 class="card-subtitle text-muted">@${comment.author}</h6>
-                        <span class="reply-status badge ${getBadgeClass(comment.status)}">
-                            ${comment.status}
-                        </span>
-                    </div>
-                    <p class="card-text">${comment.text}</p>
-                    ${comment.reason ? `<p class="card-text"><small class="text-muted">Reason: ${comment.reason}</small></p>` : ''}
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted small">
-                            Priority: ${comment.priority_score?.toFixed(1) || '0.0'} 
-                            ${comment.like_count ? `• Likes: ${comment.like_count}` : ''}
-                        </span>
-                        <button class="btn btn-primary btn-sm show-reply">
-                            Show Reply
-                        </button>
-                    </div>
+            <div class="comment-header">
+                <div class="comment-metadata">
+                    <h6 class="author-name">${comment.author}</h6>
+                    ${likeDisplay}
+                    <span class="priority-score">Priority: ${(comment.priority_score || 0).toFixed(1)}</span>
                 </div>
-                `;
+                <span class="comment-status status-${comment.status.toLowerCase()}">${comment.status}</span>
+            </div>
+            <div class="comment-body">
+                <p class="comment-text">${comment.text}</p>
+                ${comment.reason ? `<div class="comment-reason">${comment.reason}</div>` : ''}
+                <button class="toggle-reply-btn">Show Reply</button>
+            </div>
+            <div class="reply-section">
+                <textarea class="reply-textarea">${comment.suggested_reply || ''}</textarea>
+                <div class="reply-editing-indicator">You've made changes to this reply</div>
+                <div class="reply-actions">
+                    <button class="btn btn-secondary cancel-btn">Cancel</button>
+                    <button class="btn btn-primary save-btn">Save</button>
+                    <button class="btn btn-success post-btn">Save & Post</button>
+                </div>
+            </div>
+        `;
 
-            const showBtn = card.querySelector('.show-reply');
-            showBtn.addEventListener('click', () => showReply(comment.comment_id));
+            // Add event listeners
+            const toggleBtn = card.querySelector('.toggle-reply-btn');
+            const replySection = card.querySelector('.reply-section');
+            const textarea = card.querySelector('.reply-textarea');
+            const editingIndicator = card.querySelector('.reply-editing-indicator');
+            const cancelBtn = card.querySelector('.cancel-btn');
+            const saveBtn = card.querySelector('.save-btn');
+            const postBtn = card.querySelector('.post-btn');
+
+            // Track original reply text
+            let originalReply = comment.suggested_reply || '';
+
+            // Toggle reply section
+            toggleBtn.addEventListener('click', () => {
+                replySection.classList.toggle('expanded');
+                if (replySection.classList.contains('expanded')) {
+                    toggleBtn.textContent = 'Hide Reply';
+                    textarea.focus();
+                } else {
+                    toggleBtn.textContent = 'Show Reply';
+                }
+            });
+
+            // Check for changes in reply text
+            textarea.addEventListener('input', () => {
+                if (textarea.value !== originalReply) {
+                    editingIndicator.style.display = 'block';
+                } else {
+                    editingIndicator.style.display = 'none';
+                }
+            });
+
+            // Cancel button - restore original text
+            cancelBtn.addEventListener('click', () => {
+                textarea.value = originalReply;
+                editingIndicator.style.display = 'none';
+            });
+
+            // Save button
+            saveBtn.addEventListener('click', () => {
+                saveReply(comment.comment_id, textarea.value, 'saved', card);
+            });
+
+            // Post button
+            postBtn.addEventListener('click', () => {
+                saveReply(comment.comment_id, textarea.value, 'posted', card);
+            });
 
             return card;
         }
@@ -676,36 +706,20 @@
         });
 
         // Add function to move comment between sections
-        function moveComment(commentId, newStatus, newReplyText = null) {  // Add newReplyText parameter
+        function moveComment(commentId, newStatus) {
             const card = document.querySelector(`[data-comment-id="${commentId}"]`);
             if (!card) return;
 
             const sourceSection = card.closest('.comment-section');
             const targetSection = document.getElementById(`${newStatus.toLowerCase()}Comments`);
 
-            if (newStatus === 'POSTED') {
-                confetti({
-                    particleCount: 100,
-                    spread: 70,
-                    origin: { y: 0.6 }
-                });
-            }
-
             // Animate the move
             card.style.transition = 'all 0.5s ease';
             card.style.opacity = '0';
-            setTimeout(() => {
-                // Update the reply text if provided
-                if (newReplyText !== null) {
-                    card.setAttribute('data-suggested-reply', newReplyText);
-                }
 
+            setTimeout(() => {
                 targetSection.querySelector('.comments-list').appendChild(card);
                 card.style.opacity = '1';
-                // Update the status badge
-                const badge = card.querySelector('.reply-status');
-                badge.className = `reply-status badge ${getBadgeClass(newStatus)}`;
-                badge.textContent = newStatus;
             }, 500);
         }
 
@@ -771,51 +785,29 @@
             }
         }
 
-        function showReply(commentId) {
-            const commentCard = document.querySelector(`[data-comment-id="${commentId}"]`);
-            if (!commentCard) return;
-
-            state.replyManagement.currentCommentId = commentId;
-            state.replyManagement.originalSuggestedReply = commentCard.getAttribute('data-suggested-reply');
-
-            // Update modal content
-            document.getElementById('originalComment').innerHTML = `
-            <strong>Author:</strong> ${commentCard.querySelector('.card-subtitle').textContent}<br>
-            <strong>Comment:</strong> ${commentCard.querySelector('.card-text').textContent}<br>
-            ${commentCard.querySelector('.text-muted small')?.textContent || ''}<br>
-        `;
-
-            // Set the pre-generated reply in the textarea
-            document.getElementById('replyText').value = state.replyManagement.originalSuggestedReply;
-
-            // Clear any previous status messages
-            const saveStatus = document.getElementById('saveStatus');
-            saveStatus.classList.add('d-none');
-            saveStatus.textContent = '';
-
-            // Show the modal
-            const modal = new bootstrap.Modal(document.getElementById('replyModal'));
-            modal.show();
-        }
-
-        function saveReply(status) {
-            if (!state.replyManagement.currentCommentId) return;
-
-            const replyText = document.getElementById('replyText').value.trim();
-            if (!replyText) {
+        function saveReply(commentId, replyText, status, card) {
+            if (!replyText.trim()) {
                 showToast('Reply text cannot be empty', 'error');
                 return;
             }
 
-            const commentCard = document.querySelector(`[data-comment-id="${state.replyManagement.currentCommentId}"]`);
-            const priorityScore = commentCard ? parseFloat(commentCard.getAttribute('data-priority-score')) : 0;
+            const priorityScore = card.getAttribute('data-priority-score');
+            const replySection = card.querySelector('.reply-section');
+            const editingIndicator = card.querySelector('.reply-editing-indicator');
+            const toggleBtn = card.querySelector('.toggle-reply-btn');
+            const textarea = card.querySelector('.reply-textarea');
 
-            const saveStatus = document.getElementById('saveStatus');
-            saveStatus.textContent = 'Saving...';
-            saveStatus.classList.remove('d-none', 'alert-success', 'alert-danger');
-            saveStatus.classList.add('alert-info');
+            // Show saving indicator
+            const savingIndicator = document.createElement('div');
+            savingIndicator.className = 'alert alert-info mt-2';
+            savingIndicator.textContent = 'Saving...';
+            replySection.appendChild(savingIndicator);
 
-            fetch(`/reply-management/save-reply/${state.replyManagement.currentCommentId}`, {
+            // Disable buttons while saving
+            const buttons = card.querySelectorAll('button');
+            buttons.forEach(btn => btn.disabled = true);
+
+            fetch(`/reply-management/save-reply/${commentId}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -823,7 +815,7 @@
                 body: JSON.stringify({
                     reply: replyText,
                     status: status,
-                    priority_score: priorityScore
+                    priority_score: parseFloat(priorityScore)
                 })
             })
                 .then(response => response.json())
@@ -832,24 +824,48 @@
                         throw new Error(data.error);
                     }
 
-                    // Update save status in modal
-                    saveStatus.textContent = status === 'posted' ?
+                    // Update the card
+                    card.setAttribute('data-suggested-reply', replyText);
+                    card.setAttribute('data-status', status.toLowerCase());
+
+                    // Update status badge
+                    const statusBadge = card.querySelector('.comment-status');
+                    statusBadge.className = `comment-status status-${status.toLowerCase()}`;
+                    statusBadge.textContent = status;
+
+                    // Show success message
+                    savingIndicator.className = 'alert alert-success mt-2';
+                    savingIndicator.textContent = status === 'posted' ?
                         'Reply saved and will be posted!' :
                         'Reply saved successfully!';
-                    saveStatus.classList.remove('alert-info', 'alert-danger');
-                    saveStatus.classList.add('alert-success');
 
-                    // Move comment to appropriate section
-                    moveComment(state.replyManagement.currentCommentId, status, replyText);
+                    // Update tracking of original text
+                    textarea.value = replyText;
+                    editingIndicator.style.display = 'none';
 
-                    // Close modal after delay
+                    // Move the card to appropriate section
                     setTimeout(() => {
-                        const modal = bootstrap.Modal.getInstance(document.getElementById('replyModal'));
-                        modal.hide();
-                        cleanupReplyManagement();
+                        moveComment(commentId, status);
 
-                        // If comment was posted, update the posted comments count
+                        // Close the reply section
+                        replySection.classList.remove('expanded');
+                        toggleBtn.textContent = 'Show Reply';
+
+                        // Remove the indicator
+                        savingIndicator.remove();
+
+                        // Re-enable buttons
+                        buttons.forEach(btn => btn.disabled = false);
+
+                        // Show confetti for posted replies
                         if (status === 'posted') {
+                            confetti({
+                                particleCount: 100,
+                                spread: 70,
+                                origin: { y: 0.6 }
+                            });
+
+                            // Update the posted count badge
                             const countBadge = document.querySelector('.count-badge');
                             const currentCount = parseInt(countBadge.textContent);
                             countBadge.textContent = currentCount + 1;
@@ -857,9 +873,15 @@
                     }, 1500);
                 })
                 .catch(error => {
-                    saveStatus.textContent = error.message || 'Error saving reply';
-                    saveStatus.classList.remove('alert-info', 'alert-success');
-                    saveStatus.classList.add('alert-danger');
+                    // Show error message
+                    savingIndicator.className = 'alert alert-danger mt-2';
+                    savingIndicator.textContent = error.message || 'Error saving reply';
+
+                    // Re-enable buttons after a delay
+                    setTimeout(() => {
+                        buttons.forEach(btn => btn.disabled = false);
+                        savingIndicator.remove();
+                    }, 3000);
                 });
         }
 
@@ -931,13 +953,7 @@
             if (e.key === 'Enter') processVideo();
         });
 
-        document.getElementById('replyModal').addEventListener('hidden.bs.modal', function () {
-            cleanupReplyManagement();
-        });
-
         document.getElementById('processVideoBtn').addEventListener('click', processVideo);
-        document.getElementById('saveReplyBtn').addEventListener('click', () => saveReply('saved'));
-        document.getElementById('saveAndPostBtn').addEventListener('click', () => saveReply('posted'));
         document.getElementById('loadMoreBtn').addEventListener('click', loadMoreComments);
         document.addEventListener('DOMContentLoaded', async function () {
             const saveReplyBtn = document.getElementById('saveReplyBtn');

@@ -148,13 +148,16 @@ button:hover {
  *******************************/
 
 .comment-card {
+    margin-bottom: 16px;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
     transition: all 0.3s ease;
-    cursor: pointer;
 }
 
 .comment-card:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
     transform: translateY(-2px);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
 .priority-badge {
@@ -165,6 +168,164 @@ button:hover {
 
 .reply-management-section {
     margin-top: 30px;
+}
+
+.comment-card:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+
+.comment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 15px;
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.comment-metadata {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.author-name {
+    font-weight: 500;
+    color: #495057;
+    margin: 0;
+}
+
+.like-count {
+    background-color: #f0f0f0;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.priority-score {
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.comment-status {
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.comment-body {
+    padding: 15px;
+    background-color: #fff;
+}
+
+.comment-text {
+    margin-bottom: 10px;
+    line-height: 1.5;
+}
+
+.comment-reason {
+    padding: 8px 12px;
+    background-color: #f8f9fa;
+    border-left: 3px solid #6c757d;
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-bottom: 15px;
+}
+
+.reply-section {
+    border-top: 1px solid #e9ecef;
+    padding: 15px;
+    background-color: #fafbfc;
+    display: none;
+    /* Initially hidden */
+}
+
+.reply-section.expanded {
+    display: block;
+    animation: slideDown 0.3s ease;
+}
+
+.reply-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.reply-textarea {
+    width: 100%;
+    min-height: 80px;
+    padding: 10px;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    font-family: inherit;
+    resize: vertical;
+}
+
+.reply-textarea:focus {
+    border-color: #80bdff;
+    outline: 0;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.toggle-reply-btn {
+    background: none;
+    border: none;
+    color: #007bff;
+    font-size: 0.9rem;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+    margin-left: auto;
+}
+
+.toggle-reply-btn:hover {
+    color: #0056b3;
+}
+
+.reply-editing-indicator {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-top: 5px;
+    display: none;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Status colors */
+.status-pending {
+    background-color: #ffc107;
+    color: #212529;
+}
+
+.status-saved {
+    background-color: #007bff;
+    color: #fff;
+}
+
+.status-posted {
+    background-color: #28a745;
+    color: #fff;
+}
+
+.status-rejected {
+    background-color: #dc3545;
+    color: #fff;
 }
 
 /*******************************
