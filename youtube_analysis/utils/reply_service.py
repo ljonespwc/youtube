@@ -10,6 +10,7 @@ class ReplyService:
         self.max_retries = 3
         self.retry_delay = 1
         self.batch_size = 25
+        self.max_transcript_length = 20000  # New: Max characters for transcript
         
         # Updated system prompts for JSON output
         self.ANALYSIS_PROMPT = """You are an expert at analyzing YouTube comments.
@@ -43,14 +44,31 @@ class ReplyService:
         Return your replies as a JSON object where the keys are comment numbers
         and the values are the reply texts."""
 
+    def _truncate_text(self, text: str, max_length: int) -> str:
+        """Safely truncate text to a specified maximum length."""
+        if not text:
+            return ""
+        
+        if len(text) <= max_length:
+            return text
+        
+        # Truncate at max_length and add indicator
+        return text[:max_length] + "... [truncated]"
+
     def analyze_and_generate_replies(self, video_title: str, video_context: dict, comments: List[Dict], batch_size: int = 25) -> List[Dict]:
         """Analyze comments and generate replies in batches."""
         all_results = []
         
-        # Format video context
-        context_text = f"""Title: {video_title}
-        Key Points: {' | '.join(video_context.get('key_points', []))}
-        Summary: {video_context.get('transcript', 'No transcript available')}"""
+        # Format video context with truncation
+        key_points = video_context.get('key_points', []) or []
+        key_points_text = ' | '.join(key_points) if isinstance(key_points, list) else ""
+        
+        transcript = video_context.get('transcript', 'No transcript available') or 'No transcript available'
+        truncated_transcript = self._truncate_text(transcript, self.max_transcript_length)
+        
+        context_text = f"""Title: {video_title or ''}
+        Key Points: {key_points_text}
+        Summary: {truncated_transcript}"""
         
         for i in range(0, len(comments), batch_size):
             batch = comments[i:i + batch_size]
@@ -75,18 +93,18 @@ class ReplyService:
 
     def _analyze_batch(self, video_title: str, comments: List[Dict]) -> List[Dict]:
         """Analyze a batch of comments to identify those needing replies."""
-        comments_text = "\n".join([
-            f"Comment {idx+1} by @{comment.author}:\n{comment.text}"
-            for idx, comment in enumerate(comments)
-        ])
-        
-        prompt = f"""Analyze these YouTube comments for the video titled: "{video_title}"
-        Return a JSON array of analysis results for comments that need replies.
-
-        Comments to analyze:
-        {comments_text}"""
-
         try:
+            comments_text = "\n".join([
+                f"Comment {idx+1} by @{getattr(comment, 'author', 'Unknown')}:\n{getattr(comment, 'text', '')}"
+                for idx, comment in enumerate(comments)
+            ])
+            
+            prompt = f"""Analyze these YouTube comments for the video titled: "{video_title}"
+            Return a JSON array of analysis results for comments that need replies.
+
+            Comments to analyze:
+            {comments_text}"""
+
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
@@ -101,7 +119,6 @@ class ReplyService:
             analysis_data = json.loads(analysis)
             
             results = []
-            # Change this line to use the correct key
             for analysis_item in analysis_data.get('comments_needing_replies', []):
                 if analysis_item.get('needs_reply'):
                     comment_idx = analysis_item['comment_number'] - 1
@@ -127,23 +144,23 @@ class ReplyService:
         if not comments:
             return []
 
-        comments_text = "\n".join([
-            f"Comment {idx+1} by @{comment['author']}:\n{comment['text']}\nReason: {comment['reason']}"
-            for idx, comment in enumerate(comments)
-        ])
-        
-        prompt = f"""Generate replies for these YouTube comments.
-        
-        Video Context:
-        {context_text}
-        
-        Comments to reply to:
-        {comments_text}
-        
-        Return a JSON object where keys are comment numbers (1-based)
-        and values are the reply texts."""
-        
         try:
+            comments_text = "\n".join([
+                f"Comment {idx+1} by @{comment['author']}:\n{comment['text']}\nReason: {comment['reason']}"
+                for idx, comment in enumerate(comments)
+            ])
+            
+            prompt = f"""Generate replies for these YouTube comments.
+            
+            Video Context:
+            {context_text}
+            
+            Comments to reply to:
+            {comments_text}
+            
+            Return a JSON object where keys are comment numbers (1-based)
+            and values are the reply texts."""
+            
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
@@ -170,7 +187,7 @@ class ReplyService:
     def _calculate_priority_score(self, comment: Dict, analysis: str) -> float:
         """Calculate priority score for a comment based on various factors."""
         score = 0.0
-        text = comment.text.lower()
+        text = comment.text.lower() if hasattr(comment, 'text') else ""
         
         # 1. Sentiment Analysis (0-3 points)
         if hasattr(comment, 'sentiment_score') and comment.sentiment_score is not None:
