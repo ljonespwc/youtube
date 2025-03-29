@@ -1,57 +1,46 @@
 from openai import OpenAI
 import os
 from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, NoTranscriptFound
-from youtube_transcript_api.proxies import WebshareProxyConfig
 
 class TranscriptService:
     def __init__(self):
         self.client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
         self.system_prompt = """You are a skilled content analyst. Extract the key points from this transcript as a comprehensive list of bullet points. Each point should be a clear, standalone fact from the video."""
         
-        # Set up the YouTube Transcript API with proxy if needed
-        use_proxy = os.getenv('USE_PROXY') == 'true'
+        # Set up proxy settings
+        self.use_proxy = os.getenv('USE_PROXY') == 'true'
         print(f"USE_PROXY environment variable: {os.getenv('USE_PROXY')}")
         
-        if use_proxy:
-            proxy_username = os.getenv('PROXY_USERNAME')
-            proxy_password = os.getenv('PROXY_PASSWORD')
-            
-            print(f"Proxy Username available: {bool(proxy_username)}")
-            print(f"Proxy Password available: {bool(proxy_password)}")
-            
-            if proxy_username and proxy_password:
-                print(f"Setting up WebshareProxyConfig with username: {proxy_username}")
-                
-                # Create a proxy config instance
-                proxy_config = WebshareProxyConfig(
-                    proxy_username=proxy_username,
-                    proxy_password=proxy_password
-                )
-                
-                # Initialize YouTubeTranscriptApi with proxy config
-                print("Initializing YouTubeTranscriptApi with Webshare proxy")
-                self.transcript_api = YouTubeTranscriptApi(proxy_config=proxy_config)
-            else:
-                print("WARNING: Proxy enabled but credentials missing, using default API")
-                self.transcript_api = None
+        if self.use_proxy:
+            self.proxy_username = os.getenv('PROXY_USERNAME')
+            self.proxy_password = os.getenv('PROXY_PASSWORD')
+            print(f"Proxy Username available: {bool(self.proxy_username)}")
+            print(f"Proxy Password available: {bool(self.proxy_password)}")
         else:
-            print("Using YouTubeTranscriptApi without proxy")
-            self.transcript_api = None
+            self.proxy_username = None
+            self.proxy_password = None
 
     def get_transcript(self, video_id: str) -> str:
         """Get and clean transcript from YouTube"""
         try:
             print(f"Getting transcript for video: {video_id}")
-            print(f"Using proxy: {self.transcript_api is not None}")
             
-            # Use our configured API instance or fall back to static method
-            if self.transcript_api:
-                print("Fetching transcript with proxy...")
-                transcript_list = self.transcript_api.get_transcript(video_id)
-            else:
-                print("Fetching transcript without proxy...")
-                transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
-                
+            # Set up proxies as direct dict
+            proxies = None
+            if self.use_proxy and self.proxy_username and self.proxy_password:
+                print(f"Setting up direct proxies with username: {self.proxy_username}")
+                # Format: {scheme://username:password@proxy:port}
+                proxy_url = f"http://{self.proxy_username}:{self.proxy_password}@p.webshare.io:80/"
+                proxies = {
+                    'http': proxy_url,
+                    'https': proxy_url
+                }
+                print(f"Proxy URL created: {proxy_url.replace(self.proxy_password, '****')}")
+            
+            # Use the proxies directly
+            print(f"Fetching transcript with proxies: {proxies is not None}")
+            transcript_list = YouTubeTranscriptApi.get_transcript(video_id, proxies=proxies)
+            
             full_transcript = ' '.join(item['text'] for item in transcript_list)
             
             print(f"Successfully retrieved transcript for video: {video_id} (length: {len(full_transcript)} chars)")
