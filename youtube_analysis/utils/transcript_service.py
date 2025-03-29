@@ -79,10 +79,10 @@ class TranscriptService:
             print(f"Analyzing transcript of length: {len(transcript)} chars")
             
             # For very long transcripts, take a sample to avoid timeouts
-            if len(transcript) > 8000:
-                print(f"Transcript too long ({len(transcript)} chars), truncating to 8000 chars")
+            if len(transcript) > 10000:
+                print(f"Transcript too long ({len(transcript)} chars), truncating to 10000 chars")
                 # Take the first 4000 and last 4000 characters to get beginning and end context
-                analysis_text = transcript[:4000] + "..." + transcript[-4000:]
+                analysis_text = transcript[:5000] + "..." + transcript[-5000:]
             else:
                 analysis_text = transcript
                 
