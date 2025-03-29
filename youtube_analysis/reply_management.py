@@ -3,12 +3,10 @@ from flask_login import login_required, current_user
 from .models import Video, Comment, VideoSnapshot, CommentReply, ReplyStatus, db
 from .utils.reply_service import ReplyService
 from datetime import datetime
-from sqlalchemy import func, desc
-import logging
+from sqlalchemy import func
 import uuid
 
 bp = Blueprint('reply_management', __name__, url_prefix='/reply-management')
-logger = logging.getLogger(__name__)
 reply_service = ReplyService()
 
 @bp.route('/')
@@ -105,7 +103,6 @@ def analyze_comments(video_id):
         })
         
     except Exception as e:
-        logger.error(f"Error analyzing comments: {str(e)}")
         db.session.rollback()
         return jsonify({'error': 'Internal server error'}), 500
 
@@ -145,7 +142,6 @@ def suggest_reply(comment_id):
         })
         
     except Exception as e:
-        logger.error(f"Error generating reply suggestion: {str(e)}")
         return jsonify({'error': 'Internal server error'}), 500
 
 @bp.route('/api/videos')
@@ -211,7 +207,6 @@ def save_reply(comment_id):
         })
         
     except Exception as e:
-        logger.error(f"Error saving reply: {str(e)}")
         db.session.rollback()
         return jsonify({'error': 'Internal server error'}), 500
 
@@ -267,7 +262,6 @@ def get_reply_status(comment_id):
         return jsonify({'has_reply': False})
         
     except Exception as e:
-        logger.error(f"Error getting reply status: {str(e)}")
         return jsonify({'error': 'Internal server error'}), 500
 
 @bp.route('/get-replies/<video_id>', methods=['GET'])
@@ -319,5 +313,4 @@ def get_replies(video_id):
         })
         
     except Exception as e:
-        logger.error(f"Error getting replies: {str(e)}")
         return jsonify({'error': 'Internal server error'}), 500

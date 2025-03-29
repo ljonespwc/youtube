@@ -2,9 +2,6 @@ from openai import OpenAI
 import os
 from typing import List, Dict
 import json
-import logging
-
-logger = logging.getLogger(__name__)
 
 class ReplyService:
     def __init__(self):
@@ -123,7 +120,6 @@ class ReplyService:
             
         except Exception as e:
             print(f"Error in _analyze_batch: {str(e)}")
-            logger.error(f"Error in _analyze_batch: {str(e)}")
             return []
 
     def _generate_batch_replies(self, video_title: str, context_text: str, comments: List[Dict]) -> List[str]:
@@ -169,7 +165,6 @@ class ReplyService:
             
         except Exception as e:
             print(f"Error in _generate_batch_replies: {str(e)}")
-            logger.error(f"Error in _generate_batch_replies: {str(e)}")
             return [""] * len(comments)
 
     def _calculate_priority_score(self, comment: Dict, analysis: str) -> float:

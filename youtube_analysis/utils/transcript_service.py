@@ -2,6 +2,7 @@ from openai import OpenAI
 import os
 from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, NoTranscriptFound
 import random
+import re
 
 class TranscriptService:
     def __init__(self):
@@ -10,7 +11,6 @@ class TranscriptService:
         
         # Set up proxy settings
         self.use_proxy = os.getenv('USE_PROXY') == 'true'
-        print(f"USE_PROXY environment variable: {os.getenv('USE_PROXY')}")
         
         if self.use_proxy:
             # Get the proxy base username and add numbers
@@ -20,9 +20,6 @@ class TranscriptService:
                 self.proxy_usernames.append(f"{proxy_base}-{i}")
             
             self.proxy_password = os.getenv('PROXY_PASSWORD')
-            print(f"Proxy base username: {proxy_base}")
-            print(f"Proxy usernames generated: {self.proxy_usernames[0]}, ... (10 total)")
-            print(f"Proxy Password available: {bool(self.proxy_password)}")
         else:
             self.proxy_usernames = []
             self.proxy_password = None
@@ -74,15 +71,17 @@ class TranscriptService:
         raise Exception(f"Failed to get transcript: {str(last_error)}")
 
     def analyze_transcript(self, transcript: str) -> dict:
-        """Get key points from transcript - simplified version to avoid timeouts"""
+        """Get key points from transcript"""
         try:
             print(f"Analyzing transcript of length: {len(transcript)} chars")
             
             # For very long transcripts, take a sample to avoid timeouts
-            if len(transcript) > 20000:
-                print(f"Transcript too long ({len(transcript)} chars), truncating to 20000 chars")
-                # Take the first 10000 and last 10000 characters to get beginning and end context
-                analysis_text = transcript[:10000] + "..." + transcript[-10000:]
+            if len(transcript) > 40000:
+                first_part = transcript[:8000]
+                middle_start = len(transcript) // 2 - 4000
+                middle_part = transcript[middle_start:middle_start + 8000]
+                last_part = transcript[-8000:]
+                analysis_text = f"{first_part}\n...[middle content omitted]...\n{middle_part}\n...[additional content omitted]...\n{last_part}"
             else:
                 analysis_text = transcript
                 
@@ -90,18 +89,24 @@ class TranscriptService:
                 model="gpt-4o-mini",
                 messages=[
                     {"role": "system", "content": self.system_prompt},
-                    {"role": "user", "content": f"Extract key points from this transcript (be brief, max 10 points):\n\n{analysis_text}"}
+                    {"role": "user", "content": f"Extract key points from this transcript (max 20 points):\n\n{analysis_text}"}
                 ],
                 temperature=0.3,
                 max_tokens=500  # Limit response size
             )
             
             # Extract bullet points from response
-            points = [
-                point.strip().replace('- ', '') 
-                for point in response.choices[0].message.content.split('\n') 
-                if point.strip().startswith('-')
-            ]
+            points = []
+            content_lines = response.choices[0].message.content.split('\n')
+            for line in content_lines:
+                line = line.strip()
+                # Check for various bullet point formats
+                if (line.startswith('-') or line.startswith('•') or 
+                    line.startswith('*') or (line.startswith(str(len(points)+1)) and '.' in line[:3])):
+                    # Clean up the bullet point marker
+                    clean_point = re.sub(r'^[-•*\d.]+\s*', '', line).strip()
+                    if clean_point:
+                        points.append(clean_point)
             
             # If no bullet points found, create generic ones from the response content
             if not points:
@@ -122,9 +127,10 @@ class TranscriptService:
             
         except Exception as e:
             print(f"Error analyzing transcript: {str(e)}")
-            # Return a fallback result rather than failing
+            # Return error status with fallback points
             return {
-                'status': 'success',  # Return success with generic points
+                'status': 'error',  # More accurate than 'success'
+                'error': str(e),
                 'key_points': [
                     "Video transcript analyzed",
                     "Key points extraction simplified",
