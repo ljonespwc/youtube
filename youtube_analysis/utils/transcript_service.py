@@ -79,10 +79,10 @@ class TranscriptService:
             print(f"Analyzing transcript of length: {len(transcript)} chars")
             
             # For very long transcripts, take a sample to avoid timeouts
-            if len(transcript) > 10000:
-                print(f"Transcript too long ({len(transcript)} chars), truncating to 10000 chars")
-                # Take the first 4000 and last 4000 characters to get beginning and end context
-                analysis_text = transcript[:5000] + "..." + transcript[-5000:]
+            if len(transcript) > 20000:
+                print(f"Transcript too long ({len(transcript)} chars), truncating to 20000 chars")
+                # Take the first 10000 and last 10000 characters to get beginning and end context
+                analysis_text = transcript[:10000] + "..." + transcript[-10000:]
             else:
                 analysis_text = transcript
                 
@@ -92,7 +92,7 @@ class TranscriptService:
                     {"role": "system", "content": self.system_prompt},
                     {"role": "user", "content": f"Extract key points from this transcript (be brief, max 10 points):\n\n{analysis_text}"}
                 ],
-                temperature=0.7,
+                temperature=0.3,
                 max_tokens=500  # Limit response size
             )
             
