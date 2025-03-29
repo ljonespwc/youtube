@@ -187,7 +187,8 @@ button:hover {
 .comment-metadata {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 15px;
+    flex-wrap: wrap;
 }
 
 .author-name {
@@ -205,8 +206,9 @@ button:hover {
 }
 
 .priority-score {
-    font-size: 0.8rem;
-    color: #666;
+    font-size: 1rem;
+    color: #495057;
+    order: -1;
 }
 
 .comment-status {
@@ -229,24 +231,30 @@ button:hover {
 
 .comment-reason {
     padding: 8px 12px;
-    background-color: #f8f9fa;
-    border-left: 3px solid #6c757d;
+    background-color: #fff9e6;
+    border-left: 3px solid #ffd966;
     font-size: 0.85rem;
     color: #6c757d;
     margin-bottom: 15px;
+    line-height: 1.4;
 }
 
 .reply-section {
     border-top: 1px solid #e9ecef;
     padding: 15px;
     background-color: #fafbfc;
-    display: none;
-    /* Initially hidden */
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease, border-top 0.3s ease;
+    border-top: 0px solid transparent;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 
 .reply-section.expanded {
-    display: block;
-    animation: slideDown 0.3s ease;
+    max-height: 500px;
+    padding: 15px;
+    border-top: 1px solid #e9ecef;
 }
 
 .reply-actions {
@@ -258,13 +266,14 @@ button:hover {
 
 .reply-textarea {
     width: 100%;
-    min-height: 80px;
+    min-height: 120px;
     padding: 10px;
     border: 1px solid #dee2e6;
     border-radius: 4px;
     margin-bottom: 10px;
     font-family: inherit;
     resize: vertical;
+    line-height: 1.5;
 }
 
 .reply-textarea:focus {
@@ -274,18 +283,21 @@ button:hover {
 }
 
 .toggle-reply-btn {
-    background: none;
-    border: none;
-    color: #007bff;
+    background: #f0f8ff;
+    border: 1px solid #c8e1ff;
+    color: #0366d6;
     font-size: 0.9rem;
     cursor: pointer;
-    padding: 0;
-    text-decoration: underline;
+    padding: 4px 12px;
+    border-radius: 4px;
     margin-left: auto;
+    display: block;
+    transition: all 0.2s ease;
 }
 
 .toggle-reply-btn:hover {
-    color: #0056b3;
+    background-color: #ddeeff;
+    border-color: #a8ccea;
 }
 
 .reply-editing-indicator {
@@ -326,6 +338,17 @@ button:hover {
 .status-rejected {
     background-color: #dc3545;
     color: #fff;
+}
+
+.posted-reply {
+    background-color: #f8f9fa;
+    cursor: default;
+    border-color: #dee2e6;
+}
+
+.posted-reply:focus {
+    border-color: #dee2e6;
+    box-shadow: none;
 }
 
 /*******************************

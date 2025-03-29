@@ -86,12 +86,8 @@
     </div>
 
     <!-- Posted Comments (Initially Hidden) -->
-    <div id="postedComments" class="comment-section mb-4" style="display: none;">
-        <h4>
-            <a href="#" class="toggle-posted-comments">
-                Show comments with posted replies <span class="count-badge badge bg-success">0</span>
-            </a>
-        </h4>
+    <div id="postedComments" class="comment-section mb-4">
+        <h4>Posted Replies</h4>
         <div class="comments-list"></div>
     </div>
 </div>
@@ -560,6 +556,7 @@
             };
 
             comments.forEach(comment => {
+                // Convert status to lowercase for consistent comparison
                 const status = comment.status.toLowerCase();
                 if (status in commentsByStatus) {
                     commentsByStatus[status].push(comment);
@@ -570,7 +567,18 @@
             Object.entries(commentsByStatus).forEach(([status, statusComments]) => {
                 const sectionId = `${status}Comments`;
                 const section = document.getElementById(sectionId);
+
+                if (!section) {
+                    console.warn(`Section with ID ${sectionId} not found`);
+                    return;
+                }
+
                 const commentsList = section.querySelector('.comments-list');
+
+                if (!commentsList) {
+                    console.warn(`Comments list not found in section ${sectionId}`);
+                    return;
+                }
 
                 statusComments.forEach(comment => {
                     // Skip if comment already displayed
@@ -583,9 +591,9 @@
                 });
             });
 
-            // Update posted comments count
-            const postedCount = commentsByStatus.posted.length;
-            document.querySelector('.count-badge').textContent = postedCount;
+            // Always display posted section (no more toggling)
+            const postedCommentsSection = document.getElementById('postedComments');
+            postedCommentsSection.style.display = 'block';
 
             // After all the comments are added to their sections, apply the priority filter
             const priorityThreshold = parseFloat(document.getElementById('prioritySlider').value);
@@ -596,6 +604,7 @@
             loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
         }
 
+        // Update the reply section HTML to conditionally show buttons based on status
         function createCommentCard(comment) {
             const card = document.createElement('div');
             card.className = 'comment-card';
@@ -610,27 +619,38 @@
                 likeDisplay = `<span class="like-count">👍 ${comment.like_count}</span>`;
             }
 
+            // Determine whether to show action buttons based on status
+            const isPosted = comment.status.toLowerCase() === 'posted';
+            const actionButtons = isPosted
+                ? `<button class="btn btn-secondary close-btn">Close</button>`
+                : `<button class="btn btn-secondary cancel-btn">Cancel</button>
+            <button class="btn btn-primary save-btn">Save</button>
+            <button class="btn btn-success post-btn">Save & Post</button>`;
+
+            // Create read-only textarea for posted comments, editable for others
+            const textareaAttributes = isPosted
+                ? 'readonly class="reply-textarea posted-reply"'
+                : 'class="reply-textarea"';
+
             card.innerHTML = `
             <div class="comment-header">
                 <div class="comment-metadata">
-                    <h6 class="author-name">${comment.author}</h6>
+                    <span class="priority-score"><strong>Priority: ${(comment.priority_score || 0).toFixed(1)}</strong></span>
+                    <h6 class="author-name">@${comment.author}</h6>
                     ${likeDisplay}
-                    <span class="priority-score">Priority: ${(comment.priority_score || 0).toFixed(1)}</span>
                 </div>
                 <span class="comment-status status-${comment.status.toLowerCase()}">${comment.status}</span>
             </div>
             <div class="comment-body">
                 <p class="comment-text">${comment.text}</p>
-                ${comment.reason ? `<div class="comment-reason">${comment.reason}</div>` : ''}
-                <button class="toggle-reply-btn">Show Reply</button>
+                ${comment.reason ? `<div class="comment-reason"><strong>Reason:</strong> ${comment.reason}</div>` : ''}
+                <button class="toggle-reply-btn">View Reply</button>
             </div>
             <div class="reply-section">
-                <textarea class="reply-textarea">${comment.suggested_reply || ''}</textarea>
-                <div class="reply-editing-indicator">You've made changes to this reply</div>
+                <textarea ${textareaAttributes} rows="6">${comment.suggested_reply || ''}</textarea>
+                ${isPosted ? '' : '<div class="reply-editing-indicator">You\'ve made changes to this reply</div>'}
                 <div class="reply-actions">
-                    <button class="btn btn-secondary cancel-btn">Cancel</button>
-                    <button class="btn btn-primary save-btn">Save</button>
-                    <button class="btn btn-success post-btn">Save & Post</button>
+                    ${actionButtons}
                 </div>
             </div>
         `;
@@ -639,10 +659,6 @@
             const toggleBtn = card.querySelector('.toggle-reply-btn');
             const replySection = card.querySelector('.reply-section');
             const textarea = card.querySelector('.reply-textarea');
-            const editingIndicator = card.querySelector('.reply-editing-indicator');
-            const cancelBtn = card.querySelector('.cancel-btn');
-            const saveBtn = card.querySelector('.save-btn');
-            const postBtn = card.querySelector('.post-btn');
 
             // Track original reply text
             let originalReply = comment.suggested_reply || '';
@@ -652,58 +668,61 @@
                 replySection.classList.toggle('expanded');
                 if (replySection.classList.contains('expanded')) {
                     toggleBtn.textContent = 'Hide Reply';
-                    textarea.focus();
+                    // Wait for animation to complete before focusing (only if editable)
+                    if (!isPosted) {
+                        setTimeout(() => {
+                            textarea.focus();
+                        }, 300);
+                    }
                 } else {
-                    toggleBtn.textContent = 'Show Reply';
+                    toggleBtn.textContent = 'View Reply';
                 }
             });
 
-            // Check for changes in reply text
-            textarea.addEventListener('input', () => {
-                if (textarea.value !== originalReply) {
-                    editingIndicator.style.display = 'block';
-                } else {
+            // Only add these event listeners for non-posted comments
+            if (!isPosted) {
+                const editingIndicator = card.querySelector('.reply-editing-indicator');
+                const cancelBtn = card.querySelector('.cancel-btn');
+                const saveBtn = card.querySelector('.save-btn');
+                const postBtn = card.querySelector('.post-btn');
+
+                // Check for changes in reply text
+                textarea.addEventListener('input', () => {
+                    if (textarea.value !== originalReply) {
+                        editingIndicator.style.display = 'block';
+                    } else {
+                        editingIndicator.style.display = 'none';
+                    }
+                });
+
+                // Cancel button - restore original text and close
+                cancelBtn.addEventListener('click', () => {
+                    textarea.value = originalReply;
                     editingIndicator.style.display = 'none';
-                }
-            });
+                    replySection.classList.remove('expanded');
+                    toggleBtn.textContent = 'View Reply';
+                });
 
-            // Cancel button - restore original text
-            cancelBtn.addEventListener('click', () => {
-                textarea.value = originalReply;
-                editingIndicator.style.display = 'none';
-            });
+                // Save button
+                saveBtn.addEventListener('click', () => {
+                    saveReply(comment.comment_id, textarea.value, 'saved', card);
+                });
 
-            // Save button
-            saveBtn.addEventListener('click', () => {
-                saveReply(comment.comment_id, textarea.value, 'saved', card);
-            });
-
-            // Post button
-            postBtn.addEventListener('click', () => {
-                saveReply(comment.comment_id, textarea.value, 'posted', card);
-            });
+                // Post button
+                postBtn.addEventListener('click', () => {
+                    saveReply(comment.comment_id, textarea.value, 'posted', card);
+                });
+            } else {
+                // For posted comments, just add close button functionality
+                const closeBtn = card.querySelector('.close-btn');
+                closeBtn.addEventListener('click', () => {
+                    replySection.classList.remove('expanded');
+                    toggleBtn.textContent = 'View Reply';
+                });
+            }
 
             return card;
         }
-
-        // Add toggle functionality for posted comments
-        document.querySelector('.toggle-posted-comments').addEventListener('click', function (e) {
-            e.preventDefault();
-            const postedSection = document.getElementById('postedComments');
-            const commentsList = postedSection.querySelector('.comments-list');
-            if (commentsList.style.display === 'none') {
-                commentsList.style.display = 'block';
-                this.textContent = 'Hide comments with posted replies ';
-            } else {
-                commentsList.style.display = 'none';
-                this.textContent = 'Show comments with posted replies ';
-            }
-            // Maintain the count badge
-            const countBadge = document.createElement('span');
-            countBadge.className = 'count-badge badge bg-success';
-            countBadge.textContent = document.querySelector('.count-badge').textContent;
-            this.appendChild(countBadge);
-        });
 
         // Add function to move comment between sections
         function moveComment(commentId, newStatus) {
@@ -843,13 +862,13 @@
                     textarea.value = replyText;
                     editingIndicator.style.display = 'none';
 
-                    // Move the card to appropriate section
+                    // Move the card to appropriate section after a delay
                     setTimeout(() => {
                         moveComment(commentId, status);
 
                         // Close the reply section
                         replySection.classList.remove('expanded');
-                        toggleBtn.textContent = 'Show Reply';
+                        toggleBtn.textContent = 'View Reply';
 
                         // Remove the indicator
                         savingIndicator.remove();
@@ -864,11 +883,6 @@
                                 spread: 70,
                                 origin: { y: 0.6 }
                             });
-
-                            // Update the posted count badge
-                            const countBadge = document.querySelector('.count-badge');
-                            const currentCount = parseInt(countBadge.textContent);
-                            countBadge.textContent = currentCount + 1;
                         }
                     }, 1500);
                 })
@@ -961,6 +975,12 @@
             const urlParams = new URLSearchParams(window.location.search);
             const videoId = urlParams.get('video_id');
             const snapshotId = urlParams.get('snapshot_id');
+
+            // Check if there are posted comments and show section if needed
+            const postedSection = document.getElementById('postedComments');
+            if (postedSection.querySelector('.comments-list').children.length > 0) {
+                postedSection.style.display = 'block';
+            }
 
             // Setup priority filter
             setupPriorityFilter();
