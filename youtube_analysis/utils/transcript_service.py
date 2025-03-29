@@ -1,6 +1,7 @@
 from openai import OpenAI
 import os
 from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, NoTranscriptFound
+import random
 
 class TranscriptService:
     def __init__(self):
@@ -12,43 +13,65 @@ class TranscriptService:
         print(f"USE_PROXY environment variable: {os.getenv('USE_PROXY')}")
         
         if self.use_proxy:
-            self.proxy_username = os.getenv('PROXY_USERNAME')
+            # Get the proxy base username and add numbers
+            proxy_base = os.getenv('PROXY_USERNAME', 'jlydmftx')
+            self.proxy_usernames = []
+            for i in range(1, 11):  # Use proxies 1-10
+                self.proxy_usernames.append(f"{proxy_base}-{i}")
+            
             self.proxy_password = os.getenv('PROXY_PASSWORD')
-            print(f"Proxy Username available: {bool(self.proxy_username)}")
+            print(f"Proxy base username: {proxy_base}")
+            print(f"Proxy usernames generated: {self.proxy_usernames[0]}, ... (10 total)")
             print(f"Proxy Password available: {bool(self.proxy_password)}")
         else:
-            self.proxy_username = None
+            self.proxy_usernames = []
             self.proxy_password = None
 
     def get_transcript(self, video_id: str) -> str:
         """Get and clean transcript from YouTube"""
-        try:
-            print(f"Getting transcript for video: {video_id}")
+        last_error = None
+        
+        # Try with each proxy in sequence
+        for attempt, proxy_username in enumerate(self.proxy_usernames if self.use_proxy else [None]):
+            try:
+                print(f"Getting transcript for video: {video_id} (Attempt {attempt+1})")
+                
+                # Set up proxies
+                proxies = None
+                if self.use_proxy and proxy_username and self.proxy_password:
+                    print(f"Using proxy username: {proxy_username}")
+                    
+                    # Format: {scheme://username:password@proxy:port}
+                    proxy_url = f"http://{proxy_username}:{self.proxy_password}@p.webshare.io:80/"
+                    proxies = {
+                        'http': proxy_url,
+                        'https': proxy_url
+                    }
+                    print(f"Proxy URL created: {proxy_url.replace(self.proxy_password, '****')}")
+                
+                # Use the proxies directly
+                print(f"Fetching transcript with proxies: {proxies is not None}")
+                transcript_list = YouTubeTranscriptApi.get_transcript(video_id, proxies=proxies)
+                
+                full_transcript = ' '.join(item['text'] for item in transcript_list)
+                
+                print(f"Successfully retrieved transcript with {proxy_username if proxy_username else 'no proxy'}")
+                print(f"Transcript length: {len(full_transcript)} chars")
+                return full_transcript.strip()
+                
+            except Exception as e:
+                last_error = e
+                print(f"Attempt {attempt+1} failed with proxy {proxy_username}: {str(e)}")
+                # Continue to next proxy
+        
+        # If we get here, all attempts failed
+        if self.use_proxy:
+            error_msg = f"Failed to get transcript after trying all {len(self.proxy_usernames)} proxies. Last error: {str(last_error)}"
+        else:
+            error_msg = f"Failed to get transcript without proxy: {str(last_error)}"
             
-            # Set up proxies as direct dict
-            proxies = None
-            if self.use_proxy and self.proxy_username and self.proxy_password:
-                print(f"Setting up direct proxies with username: {self.proxy_username}")
-                # Format: {scheme://username:password@proxy:port}
-                proxy_url = f"http://{self.proxy_username}:{self.proxy_password}@p.webshare.io:80/"
-                proxies = {
-                    'http': proxy_url,
-                    'https': proxy_url
-                }
-                print(f"Proxy URL created: {proxy_url.replace(self.proxy_password, '****')}")
-            
-            # Use the proxies directly
-            print(f"Fetching transcript with proxies: {proxies is not None}")
-            transcript_list = YouTubeTranscriptApi.get_transcript(video_id, proxies=proxies)
-            
-            full_transcript = ' '.join(item['text'] for item in transcript_list)
-            
-            print(f"Successfully retrieved transcript for video: {video_id} (length: {len(full_transcript)} chars)")
-            return full_transcript.strip()
-            
-        except Exception as e:
-            print(f"Failed to get transcript for video {video_id}: {str(e)}")
-            raise Exception(f"Failed to get transcript: {str(e)}")
+        print(error_msg)
+        raise Exception(f"Failed to get transcript: {str(last_error)}")
 
     def analyze_transcript(self, transcript: str) -> dict:
         """Get key points from transcript"""
