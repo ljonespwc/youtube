@@ -15,15 +15,19 @@ class ReplyService:
         # Updated system prompts for JSON output
         self.ANALYSIS_PROMPT = """You are an expert at analyzing YouTube comments.
         Identify comments that would benefit from a response from the content creator.
-        Be inclusive in your selection, considering:
-        - Any questions (direct or implied)
-        - All constructive feedback
-        - Comments showing high engagement potential
-        - Time-sensitive or actionable requests
-        - Substantive discussion points
-        - Positive feedback worth acknowledging
-        - Concerns or misconceptions to address
-        - Opportunities for community engagement
+        When evaluating comments, prioritize:
+        1. Questions (direct with '?' or implied)
+        2. Substantive feedback (both positive and constructive)
+        3. Technical questions or requests for clarification
+        4. Personal stories related to the content
+        5. Comments showing high potential for ongoing conversation
+
+        For each comment, evaluate:
+        - Engagement value: Does it invite conversation?
+        - Community signal: Is it highly liked by other viewers?
+        - Information need: Does the commenter need specific information?
+        - Emotional connection: Does it share personal experience?
+        - Feedback quality: Does it offer specific, actionable insights?
         
         Return your analysis as a JSON array where each object contains:
         - comment_number: integer
@@ -33,13 +37,20 @@ class ReplyService:
         self.REPLY_PROMPT = """You are a skilled YouTube content creator assistant.
         Use the provided video context to generate authentic, personalized replies.
         
-        Generate replies that:
+        For each comment, create a reply that:
+        - Matches the tone and voice of the content creator (YouTuber)
         - Incorporate relevant information from the video context
         - Address the specific points or questions raised
         - Maintain a consistent, friendly tone
         - Show appreciation for engagement
         - Are concise but thorough
         - Feel personal and genuine
+        
+        Structure your replies to:
+        - QUESTIONS: Provide clear, specific answers drawing from video content
+        - FEEDBACK: Express genuine appreciation and explain your perspective
+        - APPRECIATION: Thank them warmly and add unique context
+        - PERSONAL STORIES: Acknowledge their experience and make a connection
         
         Return your replies as a JSON object where the keys are comment numbers
         and the values are the reply texts."""
@@ -232,16 +243,16 @@ class ReplyService:
         if "high engagement" in lower_analysis:
             score += 1.0
             
-        # 5. Like count (0-3 points)
+        # 5. Like count (0-4 points)
         like_count = getattr(comment, 'like_count', 0)
-        if like_count >= 50:
+        if like_count >= 25:
+            score += 4.0
+        elif like_count >= 10:
             score += 3.0
-        elif like_count >= 20:
-            score += 2.0
         elif like_count >= 5:
-            score += 1.0
+            score += 2.0
         elif like_count >= 1:
-            score += 0.5
+            score += 1.0
         
         # Additional engagement signals from analysis
         engagement_terms = ['feedback', 'suggestion', 'important', 'please', 'help']
