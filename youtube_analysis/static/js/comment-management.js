@@ -120,7 +120,8 @@ function displayResults(comments, append = false) {
     const commentsByStatus = {
         pending: [],
         saved: [],
-        posted: []
+        posted: [],
+        archived: []  // Add archived status
     };
 
     comments.forEach(comment => {
@@ -189,11 +190,23 @@ function createCommentCard(comment) {
 
     // Determine whether to show action buttons based on status
     const isPosted = comment.status.toLowerCase() === 'posted';
-    const actionButtons = isPosted
-        ? `<button class="btn btn-secondary close-btn">Close</button>`
-        : `<button class="btn btn-secondary cancel-btn">Cancel</button>
-    <button class="btn btn-primary save-btn">Save</button>
-    <button class="btn btn-success post-btn">Save & Post</button>`;
+    const isPending = comment.status.toLowerCase() === 'pending';
+    const isArchived = comment.status.toLowerCase() === 'archived';
+
+    let actionButtons = '';
+
+    if (isPosted) {
+        actionButtons = `<button class="btn btn-secondary close-btn">Close</button>`;
+    } else if (isArchived) {
+        actionButtons = `<button class="btn btn-secondary close-btn">Close</button>`;
+    } else {
+        actionButtons = `
+            <button class="btn btn-secondary cancel-btn">Cancel</button>
+            <button class="btn btn-primary save-btn">Save</button>
+            <button class="btn btn-success post-btn">Save & Post</button>
+            ${isPending ? '<button class="btn btn-outline-secondary archive-btn">Archive</button>' : ''}
+        `;
+    }
 
     // Create read-only textarea for posted comments, editable for others
     const textareaAttributes = isPosted
@@ -248,7 +261,7 @@ function createCommentCard(comment) {
     });
 
     // Only add these event listeners for non-posted comments
-    if (!isPosted) {
+    if (!isPosted && !isArchived) {
         const editingIndicator = card.querySelector('.reply-editing-indicator');
         const cancelBtn = card.querySelector('.cancel-btn');
         const saveBtn = card.querySelector('.save-btn');
@@ -262,6 +275,14 @@ function createCommentCard(comment) {
                 editingIndicator.style.display = 'none';
             }
         });
+
+        // Add archive button event handler if it exists
+        const archiveBtn = card.querySelector('.archive-btn');
+        if (archiveBtn) {
+            archiveBtn.addEventListener('click', () => {
+                archiveComment(comment.comment_id, card);
+            });
+        }
 
         // Cancel button - restore original text and close
         cancelBtn.addEventListener('click', () => {
@@ -292,6 +313,82 @@ function createCommentCard(comment) {
     return card;
 }
 
+function archiveComment(commentId, card) {
+    // Show confirmation before archiving
+    if (!confirm('Archive this comment? It will be moved to the archived section.')) {
+        return;
+    }
+
+    const replyText = card.querySelector('.reply-textarea').value || '';
+    const replySection = card.querySelector('.reply-section');
+    const toggleBtn = card.querySelector('.toggle-reply-btn');
+
+    // Show saving indicator
+    const savingIndicator = document.createElement('div');
+    savingIndicator.className = 'alert alert-info mt-2';
+    savingIndicator.textContent = 'Archiving comment...';
+    replySection.appendChild(savingIndicator);
+
+    // Disable buttons while saving
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(btn => btn.disabled = true);
+
+    fetch(`/reply-management/save-reply/${commentId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            reply: replyText,
+            status: 'archived',
+            priority_score: parseFloat(card.getAttribute('data-priority-score') || '0')
+        })
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                throw new Error(data.error);
+            }
+
+            // Update the card
+            card.setAttribute('data-status', 'archived');
+
+            // Update status badge
+            const statusBadge = card.querySelector('.comment-status');
+            statusBadge.className = 'comment-status status-archived';
+            statusBadge.textContent = 'Archived';
+
+            // Show success message
+            savingIndicator.className = 'alert alert-success mt-2';
+            savingIndicator.textContent = 'Comment archived successfully!';
+
+            // Move the card to archived section after a delay
+            setTimeout(() => {
+                moveComment(commentId, 'archived');
+
+                // Close the reply section
+                replySection.classList.remove('expanded');
+                toggleBtn.textContent = 'View Reply';
+
+                // Remove the indicator
+                savingIndicator.remove();
+
+                // Re-enable buttons
+                buttons.forEach(btn => btn.disabled = false);
+            }, 1500);
+        })
+        .catch(error => {
+            // Show error message
+            savingIndicator.className = 'alert alert-danger mt-2';
+            savingIndicator.textContent = error.message || 'Error archiving comment';
+
+            // Re-enable buttons after a delay
+            setTimeout(() => {
+                buttons.forEach(btn => btn.disabled = false);
+            }, 3000);
+        });
+}
+
 // Add function to move comment between sections
 function moveComment(commentId, newStatus) {
     const card = document.querySelector(`[data-comment-id="${commentId}"]`);
@@ -305,10 +402,13 @@ function moveComment(commentId, newStatus) {
     card.style.opacity = '0';
 
     setTimeout(() => {
-        // If moving to posted, transform the reply interface
+        // If moving to posted or archived, transform the reply interface
         if (newStatus.toLowerCase() === 'posted') {
             // Update the card interface for posted status
             transformToPostedInterface(card);
+        } else if (newStatus.toLowerCase() === 'archived') {
+            // Update the card interface for archived status
+            transformToArchivedInterface(card);
         }
 
         // Move the card to target section
@@ -327,6 +427,33 @@ function transformToPostedInterface(card) {
     // Make textarea readonly
     textarea.setAttribute('readonly', true);
     textarea.classList.add('posted-reply');
+
+    // Replace the reply actions with just a close button
+    replyActions.innerHTML = `<button class="btn btn-secondary close-btn">Close</button>`;
+
+    // Add event listener to the new close button
+    const closeBtn = replyActions.querySelector('.close-btn');
+    closeBtn.addEventListener('click', () => {
+        replySection.classList.remove('expanded');
+        card.querySelector('.toggle-reply-btn').textContent = 'View Reply';
+    });
+
+    // Remove any editing indicators
+    const editingIndicator = card.querySelector('.reply-editing-indicator');
+    if (editingIndicator) {
+        editingIndicator.remove();
+    }
+}
+
+function transformToArchivedInterface(card) {
+    // Get the reply section and textarea
+    const replySection = card.querySelector('.reply-section');
+    const textarea = card.querySelector('.reply-textarea');
+    const replyActions = card.querySelector('.reply-actions');
+
+    // Make textarea readonly
+    textarea.setAttribute('readonly', true);
+    textarea.classList.add('archived-reply');
 
     // Replace the reply actions with just a close button
     replyActions.innerHTML = `<button class="btn btn-secondary close-btn">Close</button>`;

@@ -83,7 +83,7 @@ class ReplyStatus:
     PENDING = 'pending'
     SAVED = 'saved'
     POSTED = 'posted'
-    REJECTED = 'rejected'
+    ARCHIVED = 'archived'
 
 class CommentReply(db.Model):
     __tablename__ = 'comment_replies'

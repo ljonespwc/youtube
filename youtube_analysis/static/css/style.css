@@ -351,6 +351,12 @@ button:hover {
     box-shadow: none;
 }
 
+.status-archived {
+    background-color: #6c757d;
+    /* Gray */
+    color: #fff;
+}
+
 /*******************************
  * Comment Priority Filter
  *******************************/
