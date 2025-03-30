@@ -49,7 +49,7 @@
 
         <div class="snapshots-list" id="snapshots-{{ video.id }}" style="display: none;">
             {% for snapshot in video.snapshots %}
-            <div class="snapshot-row">
+            <div class="snapshot-row" data-snapshot-id="{{ snapshot.id }}">
                 <div class="snapshot-info">
                     <div class="snapshot-time">
                         {{ snapshot.created_at.strftime('%B %d, %Y at %I:%M %p') }}
