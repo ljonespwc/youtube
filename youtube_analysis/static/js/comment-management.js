@@ -126,9 +126,42 @@ function displayResults(comments, append = false) {
         pending: [],
         saved: [],
         posted: [],
-        archived: []  // Add archived status
+        archived: []
     };
 
+    // When appending, we need to include existing comments in our grouping
+    if (append) {
+        // Collect existing comments first
+        document.querySelectorAll('.comment-card').forEach(card => {
+            const status = card.getAttribute('data-status');
+            const commentId = card.getAttribute('data-comment-id');
+            const priorityScore = parseFloat(card.getAttribute('data-priority-score') || '0');
+            const suggestedReply = card.getAttribute('data-suggested-reply') || '';
+            
+            // Skip if this is a new comment we're about to add
+            if (comments.some(c => c.comment_id === commentId)) {
+                return;
+            }
+            
+            // Create a simplified comment object for existing cards
+            if (status && commentsByStatus[status]) {
+                const existingComment = {
+                    comment_id: commentId,
+                    priority_score: priorityScore,
+                    suggested_reply: suggestedReply,
+                    status: status,
+                    // We need these for recreating the card, get from DOM:
+                    author: card.querySelector('.author-name')?.textContent || '',
+                    text: card.querySelector('.comment-text')?.textContent || '',
+                    reason: card.querySelector('.comment-reason')?.textContent.replace('Reason:', '').trim() || '',
+                    like_count: parseInt(card.querySelector('.like-count')?.textContent.replace('👍', '') || '0')
+                };
+                commentsByStatus[status].push(existingComment);
+            }
+        });
+    }
+
+    // Add new comments to the appropriate groups
     comments.forEach(comment => {
         // Convert status to lowercase for consistent comparison
         const status = comment.status.toLowerCase();
@@ -137,7 +170,7 @@ function displayResults(comments, append = false) {
         }
     });
 
-    // Display comments in their respective sections
+    // Display comments in their respective sections, sorted by priority
     Object.entries(commentsByStatus).forEach(([status, statusComments]) => {
         const sectionId = `${status}Comments`;
         const section = document.getElementById(sectionId);
@@ -154,15 +187,19 @@ function displayResults(comments, append = false) {
             return;
         }
 
-        statusComments.forEach(comment => {
-            // Skip if comment already displayed
-            if (document.querySelector(`[data-comment-id="${comment.comment_id}"]`)) {
-                return;
-            }
-
-            const card = createCommentCard(comment);
-            commentsList.appendChild(card);
-        });
+        // Clear the section if we have comments to display
+        if (statusComments.length > 0) {
+            commentsList.innerHTML = '';
+            
+            // Sort comments by priority score (descending)
+            statusComments.sort((a, b) => (b.priority_score || 0) - (a.priority_score || 0));
+            
+            // Add all comments to this section
+            statusComments.forEach(comment => {
+                const card = createCommentCard(comment);
+                commentsList.appendChild(card);
+            });
+        }
     });
 
     // Always display posted section (no more toggling)
@@ -195,26 +232,19 @@ function createCommentCard(comment) {
 
     // Determine whether to show action buttons based on status
     const isPosted = comment.status.toLowerCase() === 'posted';
-    const isPending = comment.status.toLowerCase() === 'pending';
     const isArchived = comment.status.toLowerCase() === 'archived';
+    const isReadOnly = isPosted || isArchived; // Combined check for read-only status
+    
+    // Simplify action buttons - read-only comments just get a close button
+    const actionButtons = isReadOnly
+        ? `<button class="btn btn-secondary close-btn">Close</button>`
+        : `<button class="btn btn-secondary cancel-btn">Cancel</button>
+           <button class="btn btn-primary save-btn">Save</button>
+           <button class="btn btn-success post-btn">Save & Post</button>
+           <button class="btn btn-outline-secondary archive-btn">Archive</button>`;
 
-    let actionButtons = '';
-
-    if (isPosted) {
-        actionButtons = `<button class="btn btn-secondary close-btn">Close</button>`;
-    } else if (isArchived) {
-        actionButtons = `<button class="btn btn-secondary close-btn">Close</button>`;
-    } else {
-        actionButtons = `
-            <button class="btn btn-secondary cancel-btn">Cancel</button>
-            <button class="btn btn-primary save-btn">Save</button>
-            <button class="btn btn-success post-btn">Save & Post</button>
-            ${isPending ? '<button class="btn btn-outline-secondary archive-btn">Archive</button>' : ''}
-        `;
-    }
-
-    // Create read-only textarea for posted comments, editable for others
-    const textareaAttributes = isPosted
+    // Create read-only textarea for posted and archived comments, editable for others
+    const textareaAttributes = isReadOnly
         ? 'readonly class="reply-textarea posted-reply"'
         : 'class="reply-textarea"';
 
@@ -234,12 +264,12 @@ function createCommentCard(comment) {
     </div>
     <div class="reply-section">
         <textarea ${textareaAttributes} rows="6">${comment.suggested_reply || ''}</textarea>
-        ${isPosted ? '' : '<div class="reply-editing-indicator">You\'ve made changes to this reply</div>'}
+        ${isReadOnly ? '' : '<div class="reply-editing-indicator">You\'ve made changes to this reply</div>'}
         <div class="reply-actions">
             ${actionButtons}
         </div>
     </div>
-`;
+    `;
 
     // Add event listeners
     const toggleBtn = card.querySelector('.toggle-reply-btn');
@@ -255,7 +285,7 @@ function createCommentCard(comment) {
         if (replySection.classList.contains('expanded')) {
             toggleBtn.textContent = 'Hide Reply';
             // Wait for animation to complete before focusing (only if editable)
-            if (!isPosted) {
+            if (!isReadOnly) {
                 setTimeout(() => {
                     textarea.focus();
                 }, 300);
@@ -265,12 +295,13 @@ function createCommentCard(comment) {
         }
     });
 
-    // Only add these event listeners for non-posted comments
-    if (!isPosted && !isArchived) {
+    // Only add these event listeners for editable comments
+    if (!isReadOnly) {
         const editingIndicator = card.querySelector('.reply-editing-indicator');
         const cancelBtn = card.querySelector('.cancel-btn');
         const saveBtn = card.querySelector('.save-btn');
         const postBtn = card.querySelector('.post-btn');
+        const archiveBtn = card.querySelector('.archive-btn');
 
         // Check for changes in reply text
         textarea.addEventListener('input', () => {
@@ -280,14 +311,6 @@ function createCommentCard(comment) {
                 editingIndicator.style.display = 'none';
             }
         });
-
-        // Add archive button event handler if it exists
-        const archiveBtn = card.querySelector('.archive-btn');
-        if (archiveBtn) {
-            archiveBtn.addEventListener('click', () => {
-                archiveComment(comment.comment_id, card);
-            });
-        }
 
         // Cancel button - restore original text and close
         cancelBtn.addEventListener('click', () => {
@@ -306,8 +329,13 @@ function createCommentCard(comment) {
         postBtn.addEventListener('click', () => {
             saveReply(comment.comment_id, textarea.value, 'posted', card);
         });
+        
+        // Archive button
+        archiveBtn.addEventListener('click', () => {
+            archiveComment(comment.comment_id, card);
+        });
     } else {
-        // For posted comments, just add close button functionality
+        // For read-only comments, just add close button functionality
         const closeBtn = card.querySelector('.close-btn');
         closeBtn.addEventListener('click', () => {
             replySection.classList.remove('expanded');
