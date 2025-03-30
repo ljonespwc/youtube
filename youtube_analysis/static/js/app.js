@@ -53,10 +53,15 @@ async function initializeFromUrlParams() {
         enableAllSections();
 
         // Load data
-        await Promise.all([
+        const [sentimentData, repliesData] = await Promise.all([
             updateSentimentSummary(),
             loadExistingReplies()
         ]);
+        
+        // Update button text based on whether we have comments and replies
+        if (snapshotId) {
+            updateLoadCommentsButtonText(true); // If we have a snapshot, we have comments
+        }
     }
 }
 

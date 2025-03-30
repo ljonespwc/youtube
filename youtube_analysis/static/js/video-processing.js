@@ -192,6 +192,9 @@ async function processVideo() {
             return;
         }
 
+        // Update button text based on whether we have existing comments
+        updateLoadCommentsButtonText(initData.status === 'already_processed' || initData.status === 'comments_added');
+
         // Handle initial status
         const handler = statusHandlers[initData.status];
         if (handler) {
@@ -265,5 +268,12 @@ async function createNewSnapshot() {
         window.location.href = `/?video_id=${state.currentVideoId}&snapshot_id=${data.snapshot_id}`;
     } catch (error) {
         console.error('Error creating new snapshot:', error);
+    }
+}
+
+function updateLoadCommentsButtonText(hasExistingComments) {
+    const processVideoBtn = document.getElementById('processVideoBtn');
+    if (processVideoBtn) {
+        processVideoBtn.textContent = hasExistingComments ? 'LOAD MORE COMMENTS' : 'LOAD COMMENTS';
     }
 }
