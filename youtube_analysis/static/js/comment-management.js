@@ -67,6 +67,11 @@ async function loadExistingReplies() {
             // Display results and update button visibility
             if (data.results && data.results.length > 0) {
                 displayResults(data.results);
+                // Update button text if we have replies
+                updateReplyButtonText(true);
+            } else {
+                // No replies yet
+                updateReplyButtonText(false);
             }
 
             // Update button visibility based on hasMore state
@@ -472,6 +477,16 @@ function transformToArchivedInterface(card) {
     }
 }
 
+function updateReplyButtonText(hasExistingReplies) {
+    const loadMoreBtn = document.getElementById('loadMoreBtn');
+    if (loadMoreBtn) {
+        const buttonText = loadMoreBtn.querySelector('.button-text');
+        if (buttonText) {
+            buttonText.textContent = hasExistingReplies ? 'Generate More Replies' : 'Generate Replies';
+        }
+    }
+}
+
 async function loadMoreComments() {
     const loadMoreBtn = document.getElementById('loadMoreBtn');
     const spinner = loadMoreBtn.querySelector('.spinner-border');
@@ -514,6 +529,7 @@ async function loadMoreComments() {
         setTimeout(() => {
             loadMoreBtn.disabled = false;
             spinner.classList.add('d-none');
+            // Always use "Generate More Replies" after we've processed at least one batch
             buttonText.textContent = 'Generate More Replies';
         }, 1000);
 
