@@ -369,6 +369,62 @@ button:hover {
 }
 
 /*******************************
+ * Section Heading Styles
+ *******************************/
+
+.comment-section h4 {
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+    font-size: 1.3rem;
+    color: #2c3e50;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+}
+
+/* Add icons to each section heading */
+#pendingComments h4::before {
+    content: "⏱️";
+    margin-right: 8px;
+}
+
+#savedComments h4::before {
+    content: "💾";
+    margin-right: 8px;
+}
+
+#postedComments h4::before {
+    content: "✅";
+    margin-right: 8px;
+}
+
+#archivedComments h4::before {
+    content: "🗄️";
+    margin-right: 8px;
+}
+
+/* Add a background color to the entire section */
+.comment-section {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 24px;
+    border: 1px solid #e9ecef;
+}
+
+/* Add a counter badge to each heading */
+.comment-count-badge {
+    background-color: #6c757d;
+    color: white;
+    border-radius: 12px;
+    padding: 3px 8px;
+    font-size: 0.8rem;
+    margin-left: 10px;
+    font-weight: normal;
+}
+
+/*******************************
  * Comment Priority Filter
  *******************************/
  
@@ -376,10 +432,11 @@ button:hover {
     display: flex;
     flex-direction: column;
     margin-bottom: 20px;
-    background: white;
+    background: #e9f7fe;
     padding: 15px;
     border-radius: 8px;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    border-left: 4px solid #0d6efd;
 }
 
 .priority-filter label {

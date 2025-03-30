@@ -202,6 +202,9 @@ function displayResults(comments, append = false) {
         }
     });
 
+    // After all comments are processed, update the counters
+    updateCommentCounters();
+
     // Always display posted section (no more toggling)
     const postedCommentsSection = document.getElementById('postedComments');
     postedCommentsSection.style.display = 'block';
@@ -715,6 +718,25 @@ function updateCommentStatus(commentId, status) {
             }
         }
     }
+}
+
+// Update comment counter badges
+function updateCommentCounters() {
+    const sections = ['pending', 'saved', 'posted', 'archived'];
+    
+    sections.forEach(status => {
+        const count = document.querySelectorAll(`#${status}Comments .comment-card`).length;
+        const badge = document.querySelector(`.${status}-count`);
+        if (badge) {
+            badge.textContent = count;
+            
+            // Hide sections with no comments (except pending)
+            const section = document.getElementById(`${status}Comments`);
+            if (section && status !== 'pending') {
+                section.style.display = count > 0 ? 'block' : 'none';
+            }
+        }
+    });
 }
 
 function cleanupReplyManagement() {

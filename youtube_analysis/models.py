@@ -16,6 +16,7 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(10), nullable=True, default='user')
     snapshots_created = db.Column(db.Integer, default=0)
     videos = db.relationship('Video', backref='user', lazy=True)
+    youtube_refresh_token = db.Column(db.String(255), nullable=True)
     
     @property
     def is_admin(self):

@@ -350,9 +350,17 @@ def post_to_youtube(comment_id):
                 'auth_url': url_for('auth.youtube_auth')
             })
         
+        # Get credentials and ensure refresh token is present
+        credentials = session['youtube_credentials']
+        
+        # If refresh token is missing in the session, get it from the user record
+        if not credentials.get('refresh_token') and current_user.youtube_refresh_token:
+            credentials['refresh_token'] = current_user.youtube_refresh_token
+            session['youtube_credentials'] = credentials
+        
         # Post the reply using our service
         result = youtube_comment_service.post_reply(
-            session['youtube_credentials'],
+            credentials,
             comment.comment_id,  # The original YouTube comment ID
             reply_text
         )
