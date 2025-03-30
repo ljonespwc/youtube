@@ -17,7 +17,21 @@ function showAlert(message, type = 'info') {
     ${message}
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     `;
-    elements.container.insertBefore(alertDiv, elements.inputGroup);
+
+    // More reliable way to insert the alert
+    const container = document.querySelector('.container');
+    if (container) {
+        // Instead of relying on inputGroup, insert at the beginning of container
+        const firstChild = container.firstChild;
+        if (firstChild) {
+            container.insertBefore(alertDiv, firstChild);
+        } else {
+            container.appendChild(alertDiv);
+        }
+    } else {
+        // Fallback - append to body if container not found
+        document.body.appendChild(alertDiv);
+    }
 }
 
 function enableSections() {
