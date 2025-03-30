@@ -260,7 +260,7 @@
         function filterCommentsByPriority(threshold) {
             // Only filter comments in the pending section
             const pendingSection = document.getElementById('pendingComments');
-            const commentCards = pendingSection.querySelectorAll('.card');
+            const commentCards = pendingSection.querySelectorAll('.comment-card');  // Updated selector to match new structure
 
             let visibleCount = 0;
             let hiddenCount = 0;
@@ -775,6 +775,10 @@
 
                 // Display new results in append mode
                 displayResults(data.results, true);
+
+                // After displaying results, explicitly call the filter
+                const priorityThreshold = parseFloat(document.getElementById('prioritySlider').value);
+                filterCommentsByPriority(priorityThreshold);
 
                 // Reset button after a short delay
                 setTimeout(() => {
