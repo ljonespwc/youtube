@@ -40,6 +40,14 @@ def index():
         flash('✅ Click "LOAD COMMENTS" to check for any new comments.', 'guidance-info')
     return render_template('index.html')
 
+@bp.route('/privacy')
+def privacy():
+    return render_template('legal/privacy.html', now=datetime.utcnow())
+
+@bp.route('/terms')
+def terms():
+    return render_template('legal/terms.html', now=datetime.utcnow())
+
 @bp.route('/process_video', methods=['POST'])
 @login_required
 def process_video():

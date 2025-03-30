@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms of Service - Comment Bliss</title>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/png" sizes="32x32"
+        href="{{ url_for('static', filename='favicon/favicon-32x32.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180"
+        href="{{ url_for('static', filename='favicon/apple-touch-icon.png') }}">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Main App CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .terms-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .terms-header {
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .terms-header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+
+        .terms-header p {
+            color: #7f8c8d;
+            font-size: 1.1rem;
+        }
+
+        .terms-content h2 {
+            color: #3498db;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            font-weight: 600;
+            font-size: 1.8rem;
+        }
+
+        .terms-content h3 {
+            color: #2c3e50;
+            margin-top: 25px;
+            margin-bottom: 10px;
+            font-weight: 600;
+            font-size: 1.4rem;
+        }
+
+        .terms-content p,
+        .terms-content li {
+            color: #34495e;
+            line-height: 1.7;
+            margin-bottom: 15px;
+        }
+
+        .terms-content ul,
+        .terms-content ol {
+            margin-bottom: 20px;
+            padding-left: 25px;
+        }
+
+        .terms-footer {
+            margin-top: 50px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            text-align: center;
+            color: #7f8c8d;
+        }
+
+        .last-updated {
+            font-style: italic;
+            margin-bottom: 30px;
+            color: #95a5a6;
+        }
+
+        .terms-nav {
+            padding: 15px 0;
+            background-color: #f8f9fa;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .terms-nav .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .terms-nav a {
+            text-decoration: none;
+            color: #3498db;
+            font-weight: 500;
+        }
+
+        .terms-nav a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="terms-nav">
+        <div class="container">
+            <a href="{{ url_for('main.index') }}" class="brand">Comment Bliss</a>
+            <div>
+                <a href="{{ url_for('main.privacy') }}" class="me-3">Privacy Policy</a>
+                <a href="{{ url_for('auth.google_login') }}">Sign In</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="terms-container">
+        <div class="terms-header">
+            <h1>Terms of Service</h1>
+            <p class="last-updated">Last Updated: {{ now.strftime('%B %d, %Y') }}</p>
+        </div>
+
+        <div class="terms-content">
+            <p>Welcome to Comment Bliss. Please read these Terms of Service ("Terms") carefully before using our
+                service.</p>
+
+            <h2>1. Acceptance of Terms</h2>
+            <p>By accessing or using Comment Bliss, you agree to be bound by these Terms and our Privacy Policy. If you
+                do not agree to these Terms, please do not use our service.</p>
+
+            <h2>2. Description of Service</h2>
+            <p>Comment Bliss is a tool that analyzes YouTube comments and provides insights and suggested responses. Our
+                service allows users to:</p>
+            <ul>
+                <li>Analyze sentiment and content of YouTube comments</li>
+                <li>Generate suggested replies to comments</li>
+                <li>Post replies to YouTube comments</li>
+                <li>Track engagement and sentiment over time</li>
+            </ul>
+
+            <h2>3. User Accounts</h2>
+            <p>To use Comment Bliss, you must sign in with a Google account. You are responsible for maintaining the
+                security of your account and for all activities that occur under your account. You agree to:</p>
+            <ul>
+                <li>Provide accurate and complete information when signing in</li>
+                <li>Keep your password and access secure</li>
+                <li>Notify us immediately of any unauthorized use of your account</li>
+                <li>Not share your account with others</li>
+            </ul>
+
+            <h2>4. YouTube API Services</h2>
+            <p>Our service uses YouTube API Services. By using Comment Bliss, you also agree to be bound by:</p>
+            <ul>
+                <li><a href="https://www.youtube.com/t/terms" target="_blank">YouTube's Terms of Service</a></li>
+                <li><a href="https://policies.google.com/privacy" target="_blank">Google's Privacy Policy</a></li>
+            </ul>
+            <p>You can revoke Comment Bliss's access to your YouTube data at any time by visiting the <a
+                    href="https://security.google.com/settings/security/permissions" target="_blank">Google Security
+                    Settings</a> page.</p>
+
+            <h2>5. User Responsibilities</h2>
+            <p>When using Comment Bliss, you agree to:</p>
+            <ul>
+                <li>Comply with all applicable laws and regulations</li>
+                <li>Respect the rights of others, including intellectual property rights</li>
+                <li>Use the service only for its intended purpose</li>
+                <li>Not use the service to send spam or engage in abusive behavior</li>
+                <li>Not attempt to disrupt or gain unauthorized access to the service</li>
+            </ul>
+
+            <h2>6. Suggested Replies</h2>
+            <p>Comment Bliss provides AI-generated suggested replies to comments. You acknowledge that:</p>
+            <ul>
+                <li>Suggested replies are generated by AI and may not always be appropriate</li>
+                <li>You are responsible for reviewing and editing suggested replies before posting</li>
+                <li>Comments posted through our service are your responsibility</li>
+                <li>We do not endorse or take responsibility for the content of suggested replies</li>
+            </ul>
+
+            <h2>7. Intellectual Property</h2>
+            <p>All content and materials available on Comment Bliss, including but not limited to text, graphics, logos,
+                button icons, images, audio clips, and software, are the property of Comment Bliss or its content
+                suppliers and are protected by copyright, trademark, and other intellectual property laws.</p>
+
+            <h2>8. Limitation of Liability</h2>
+            <p>To the maximum extent permitted by law, Comment Bliss and its affiliates, officers, employees, agents,
+                partners, and licensors shall not be liable for any indirect, incidental, special, consequential, or
+                punitive damages, including without limitation, loss of profits, data, use, goodwill, or other
+                intangible losses, resulting from:</p>
+            <ul>
+                <li>Your access to or use of or inability to access or use the service</li>
+                <li>Any content obtained from the service</li>
+                <li>Unauthorized access, use, or alteration of your transmissions or content</li>
+            </ul>
+
+            <h2>9. Modifications to Terms</h2>
+            <p>We reserve the right to modify these Terms at any time. We will notify you of any changes by posting the
+                new Terms on this page and updating the "Last Updated" date. Your continued use of the service after any
+                such changes constitutes your acceptance of the new Terms.</p>
+
+            <h2>10. Termination</h2>
+            <p>We may terminate or suspend your access to the service immediately, without prior notice or liability,
+                for any reason, including without limitation if you breach the Terms.</p>
+
+            <h2>11. Governing Law</h2>
+            <p>These Terms shall be governed by and construed in accordance with the laws of Ontario, Canada, without
+                regard to its conflict of law provisions.</p>
+
+            <h2>12. Contact Us</h2>
+            <p>If you have any questions about these Terms, please contact us at:</p>
+            <p>Email: lancecj@gmail.com</p>
+        </div>
+
+        <div class="terms-footer">
+            <p>&copy; {{ now.year }} Comment Bliss. All rights reserved.</p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>
