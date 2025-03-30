@@ -96,6 +96,7 @@ class CommentReply(db.Model):
     status = db.Column(db.String(20), default=ReplyStatus.PENDING)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    youtube_reply_id = db.Column(db.String(255))
     
     # Relationships
     comment = db.relationship('Comment', backref='reply_suggestion', lazy=True)

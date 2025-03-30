@@ -1,13 +1,15 @@
-from flask import Blueprint, render_template, request, jsonify, current_app
+from flask import Blueprint, render_template, request, jsonify, current_app, session, redirect, url_for
 from flask_login import login_required, current_user
 from .models import Video, Comment, VideoSnapshot, CommentReply, ReplyStatus, db
 from .utils.reply_service import ReplyService
+from .utils.youtube_comment_service import YouTubeCommentService
 from datetime import datetime
 from sqlalchemy import func
 import uuid
 
 bp = Blueprint('reply_management', __name__, url_prefix='/reply-management')
 reply_service = ReplyService()
+youtube_comment_service = YouTubeCommentService()
 
 @bp.route('/')
 @login_required
@@ -314,3 +316,99 @@ def get_replies(video_id):
         
     except Exception as e:
         return jsonify({'error': 'Internal server error'}), 500
+
+@bp.route('/post-to-youtube/<comment_id>', methods=['POST'])
+@login_required
+def post_to_youtube(comment_id):
+    try:
+        # Get the reply text from request
+        data = request.get_json()
+        reply_text = data.get('reply')
+        
+        if not reply_text:
+            return jsonify({'error': 'Reply text is required'}), 400
+            
+        # Get the actual comment
+        comment = Comment.query.filter(
+            (Comment.comment_id == comment_id) | 
+            (Comment.snapshot_comment_id == comment_id)
+        ).first_or_404()
+        
+        # Check if we have YouTube credentials
+        if 'youtube_credentials' not in session:
+            # Store return location and comment info
+            session['return_to'] = url_for('main.index', video_id=comment.video_id)
+            session['pending_reply'] = {
+                'comment_id': comment_id,
+                'reply_text': reply_text
+            }
+            
+            # Redirect to auth
+            return jsonify({
+                'success': False,
+                'needs_auth': True,
+                'auth_url': url_for('auth.youtube_auth')
+            })
+        
+        # Post the reply using our service
+        result = youtube_comment_service.post_reply(
+            session['youtube_credentials'],
+            comment.comment_id,  # The original YouTube comment ID
+            reply_text
+        )
+        
+        if result.get('needs_reauth'):
+            # Token expired or invalid, need to re-authenticate
+            session.pop('youtube_credentials', None)
+            session['return_to'] = url_for('main.index', video_id=comment.video_id)
+            session['pending_reply'] = {
+                'comment_id': comment_id,
+                'reply_text': reply_text
+            }
+            
+            return jsonify({
+                'success': False,
+                'needs_auth': True,
+                'auth_url': url_for('auth.youtube_auth')
+            })
+        
+        if not result['success']:
+            return jsonify({
+                'success': False,
+                'error': result.get('error', 'Failed to post reply to YouTube')
+            }), 500
+        
+        # Update or create the reply in the database
+        reply = CommentReply.query.filter_by(snapshot_comment_id=comment.snapshot_comment_id).first()
+        
+        if reply:
+            reply.status = ReplyStatus.POSTED
+            reply.final_reply = reply_text
+            reply.updated_at = datetime.utcnow()
+            reply.youtube_reply_id = result.get('comment_id')
+        else:
+            reply = CommentReply(
+                id=str(uuid.uuid4()),
+                snapshot_comment_id=comment.snapshot_comment_id,
+                video_id=comment.video_id,
+                final_reply=reply_text,
+                status=ReplyStatus.POSTED,
+                youtube_reply_id=result.get('comment_id')
+            )
+            db.session.add(reply)
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Reply posted to YouTube successfully',
+            'youtube_reply_id': result.get('comment_id'),
+            'status': ReplyStatus.POSTED
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500

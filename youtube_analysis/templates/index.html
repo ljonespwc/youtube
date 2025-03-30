@@ -182,6 +182,13 @@
             const summaryDiv = document.querySelector('.sentiment-summary');
 
             try {
+                // Ensure we have valid snapshot ID
+                if (!state.currentSnapshotId) {
+                    console.warn('No snapshot ID available for sentiment analysis');
+                    summaryDiv.innerHTML = `<div class="alert alert-warning">Please reload the page to view sentiment analysis</div>`;
+                    return;
+                }
+
                 const response = await fetch(`/get_sentiment_summary/${state.currentVideoId}?snapshot_id=${state.currentSnapshotId}`);
                 const data = await response.json();
 
@@ -636,7 +643,7 @@
             <div class="comment-header">
                 <div class="comment-metadata">
                     <span class="priority-score"><strong>Priority: ${(comment.priority_score || 0).toFixed(1)}</strong></span>
-                    <h6 class="author-name">@${comment.author}</h6>
+                    <h6 class="author-name">${comment.author}</h6>
                     ${likeDisplay}
                 </div>
                 <span class="comment-status status-${comment.status.toLowerCase()}">${comment.status}</span>
@@ -737,9 +744,44 @@
             card.style.opacity = '0';
 
             setTimeout(() => {
+                // If moving to posted, transform the reply interface
+                if (newStatus.toLowerCase() === 'posted') {
+                    // Update the card interface for posted status
+                    transformToPostedInterface(card);
+                }
+
+                // Move the card to target section
                 targetSection.querySelector('.comments-list').appendChild(card);
                 card.style.opacity = '1';
             }, 500);
+        }
+
+        // Add this new helper function
+        function transformToPostedInterface(card) {
+            // Get the reply section and textarea
+            const replySection = card.querySelector('.reply-section');
+            const textarea = card.querySelector('.reply-textarea');
+            const replyActions = card.querySelector('.reply-actions');
+
+            // Make textarea readonly
+            textarea.setAttribute('readonly', true);
+            textarea.classList.add('posted-reply');
+
+            // Replace the reply actions with just a close button
+            replyActions.innerHTML = `<button class="btn btn-secondary close-btn">Close</button>`;
+
+            // Add event listener to the new close button
+            const closeBtn = replyActions.querySelector('.close-btn');
+            closeBtn.addEventListener('click', () => {
+                replySection.classList.remove('expanded');
+                card.querySelector('.toggle-reply-btn').textContent = 'View Reply';
+            });
+
+            // Remove any editing indicators
+            const editingIndicator = card.querySelector('.reply-editing-indicator');
+            if (editingIndicator) {
+                editingIndicator.remove();
+            }
         }
 
         async function loadMoreComments() {
@@ -816,21 +858,25 @@
 
             const priorityScore = card.getAttribute('data-priority-score');
             const replySection = card.querySelector('.reply-section');
-            const editingIndicator = card.querySelector('.reply-editing-indicator');
             const toggleBtn = card.querySelector('.toggle-reply-btn');
-            const textarea = card.querySelector('.reply-textarea');
 
             // Show saving indicator
             const savingIndicator = document.createElement('div');
             savingIndicator.className = 'alert alert-info mt-2';
-            savingIndicator.textContent = 'Saving...';
+            savingIndicator.textContent = status === 'posted' ?
+                'Posting reply to YouTube...' : 'Saving reply...';
             replySection.appendChild(savingIndicator);
 
             // Disable buttons while saving
             const buttons = card.querySelectorAll('button');
             buttons.forEach(btn => btn.disabled = true);
 
-            fetch(`/reply-management/save-reply/${commentId}`, {
+            // Determine which endpoint to use
+            const endpoint = status === 'posted'
+                ? `/reply-management/post-to-youtube/${commentId}`
+                : `/reply-management/save-reply/${commentId}`;
+
+            fetch(endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -847,6 +893,21 @@
                         throw new Error(data.error);
                     }
 
+                    // Check if we need YouTube authorization
+                    if (data.needs_auth) {
+                        // Store the current state in localStorage
+                        localStorage.setItem('pendingReply', JSON.stringify({
+                            commentId: commentId,
+                            replyText: replyText,
+                            cardSelector: `[data-comment-id="${commentId}"]`,
+                            snapshotId: state.currentSnapshotId
+                        }));
+
+                        // Redirect to YouTube auth
+                        window.location.href = data.auth_url;
+                        return;
+                    }
+
                     // Update the card
                     card.setAttribute('data-suggested-reply', replyText);
                     card.setAttribute('data-status', status.toLowerCase());
@@ -859,12 +920,8 @@
                     // Show success message
                     savingIndicator.className = 'alert alert-success mt-2';
                     savingIndicator.textContent = status === 'posted' ?
-                        'Reply saved and will be posted!' :
+                        'Reply posted to YouTube!' :
                         'Reply saved successfully!';
-
-                    // Update tracking of original text
-                    textarea.value = replyText;
-                    editingIndicator.style.display = 'none';
 
                     // Move the card to appropriate section after a delay
                     setTimeout(() => {
@@ -887,6 +944,9 @@
                                 spread: 70,
                                 origin: { y: 0.6 }
                             });
+
+                            // Refresh sentiment analysis to ensure it works after posting
+                            updateSentimentSummary();
                         }
                     }, 1500);
                 })
@@ -898,7 +958,6 @@
                     // Re-enable buttons after a delay
                     setTimeout(() => {
                         buttons.forEach(btn => btn.disabled = false);
-                        savingIndicator.remove();
                     }, 3000);
                 });
         }
@@ -969,6 +1028,39 @@
         // Event listeners
         document.getElementById('video_id').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') processVideo();
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // Check for pending reply after returning from auth
+            const pendingReply = localStorage.getItem('pendingReply');
+            if (pendingReply) {
+                try {
+                    const replyData = JSON.parse(pendingReply);
+                    localStorage.removeItem('pendingReply');  // Clear it immediately
+
+                    // Restore snapshot ID if it was saved
+                    if (replyData.snapshotId) {
+                        state.currentSnapshotId = replyData.snapshotId;
+                    }
+
+                    // Show a notification that we're resuming
+                    showToast('YouTube account connected! Posting your reply...', 'info');
+
+                    // Wait for the page to fully load
+                    setTimeout(() => {
+                        // Find the card
+                        const card = document.querySelector(replyData.cardSelector);
+                        if (card) {
+                            // Resume the reply process
+                            saveReply(replyData.commentId, replyData.replyText, 'posted', card);
+                        } else {
+                            showToast('Could not find the comment card. Please try again.', 'error');
+                        }
+                    }, 2000);
+                } catch (e) {
+                    console.error('Error processing pending reply:', e);
+                }
+            }
         });
 
         document.getElementById('processVideoBtn').addEventListener('click', processVideo);

@@ -106,7 +106,7 @@ class ReplyService:
         """Analyze a batch of comments to identify those needing replies."""
         try:
             comments_text = "\n".join([
-                f"Comment {idx+1} by @{getattr(comment, 'author', 'Unknown')}:\n{getattr(comment, 'text', '')}"
+                f"Comment {idx+1} by {getattr(comment, 'author', 'Unknown')}:\n{getattr(comment, 'text', '')}"
                 for idx, comment in enumerate(comments)
             ])
             
@@ -157,7 +157,7 @@ class ReplyService:
 
         try:
             comments_text = "\n".join([
-                f"Comment {idx+1} by @{comment['author']}:\n{comment['text']}\nReason: {comment['reason']}"
+                f"Comment {idx+1} by {comment['author']}:\n{comment['text']}\nReason: {comment['reason']}"
                 for idx, comment in enumerate(comments)
             ])
             

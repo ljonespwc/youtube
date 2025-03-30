@@ -73,3 +73,43 @@ def authorize():
 def logout():
     logout_user()
     return redirect(url_for('auth.login'))
+
+@bp.route('/youtube-auth')
+@login_required
+def youtube_auth():
+    # Request YouTube-specific scopes
+    redirect_uri = url_for('auth.youtube_callback', _external=True)
+    print(f"GENERATED REDIRECT URI: {redirect_uri}") 
+    return google.authorize_redirect(
+        redirect_uri, 
+        scope=['https://www.googleapis.com/auth/youtube.force-ssl', 'email', 'profile']
+    )
+
+@bp.route('/youtube-callback')
+@login_required
+def youtube_callback():
+    try:
+        token = google.authorize_access_token()
+        
+        # Store YouTube-specific credentials in session
+        session['youtube_credentials'] = {
+            'token': token['access_token'],
+            'refresh_token': token.get('refresh_token'),
+            'token_uri': 'https://oauth2.googleapis.com/token',
+            'client_id': os.getenv('GOOGLE_CLIENT_ID'),
+            'client_secret': os.getenv('GOOGLE_CLIENT_SECRET'),
+            'expiry': token.get('expires_at')
+        }
+        
+        # Store token expiration time
+        session['youtube_token_expiry'] = token.get('expires_at')
+        
+        flash('YouTube account connected successfully', 'success')
+        
+        # Check if we need to return to a specific page (for pending reply)
+        return_to = session.pop('return_to', url_for('main.index'))
+        return redirect(return_to)
+        
+    except Exception as e:
+        flash(f'Failed to authorize YouTube account: {str(e)}', 'error')
+        return redirect(url_for('main.index'))
