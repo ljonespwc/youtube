@@ -68,10 +68,21 @@
                                 style="width: {{ (snapshot.sentiment.negative / snapshot.total_comments * 100) if snapshot.total_comments else 0 }}%">
                             </div>
                         </div>
+
+                        <!-- Add replies info below sentiment bars -->
+                        {% if snapshot.posted_replies > 0 %}
+                        <div class="snapshot-replies">
+                            <small class="text-success">
+                                <i class="fas fa-check-circle"></i> {{ snapshot.posted_replies }}
+                                {{ 'reply' if snapshot.posted_replies == 1 else 'replies' }} posted
+                            </small>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="snapshot-actions">
-                    <a href="/?video_id={{ video.id }}&snapshot_id={{ snapshot.id }}" class="btn btn-sm btn-outline-primary">
+                    <a href="/?video_id={{ video.id }}&snapshot_id={{ snapshot.id }}"
+                        class="btn btn-sm btn-outline-primary">
                         View
                     </a>
                     <button class="btn btn-sm btn-outline-danger" onclick="confirmDelete('{{ snapshot.id }}')">

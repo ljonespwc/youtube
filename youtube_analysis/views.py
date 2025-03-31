@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, jsonify, Response, current_app, send_file, flash, redirect, url_for
 from flask_login import login_required, current_user
-from .models import db, Video, Comment, VideoSnapshot, CommentReply
+from .models import db, Video, Comment, VideoSnapshot, CommentReply, ReplyStatus
 from .utils.youtube_service import get_all_comment_threads
 from .utils.transcript_service import TranscriptService
 from .utils.sentiment_service import SentimentService
@@ -537,9 +537,6 @@ def create_new_snapshot():
 @bp.route('/snapshots')
 @login_required
 def snapshots():
-    guidance = get_user_guidance()
-    if guidance == 'first_time':
-        flash('After creating your first snapshot, return here to view, or delete your analyses. 👍', 'guidance-info')
     try:
         # Get all videos for the user with their snapshots
         videos = Video.query.filter_by(user_id=current_user.id)\
@@ -558,6 +555,8 @@ def snapshots():
             if snapshots:
                 # Get stats for each snapshot
                 snapshot_data = []
+                total_posted_replies = 0  # Track total posted replies across all snapshots
+                
                 for snapshot in snapshots:
                     # Get comment stats
                     comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
@@ -568,23 +567,32 @@ def snapshots():
                     negative = sum(1 for c in comments if c.sentiment_category == 'negative')
                     neutral = sum(1 for c in comments if c.sentiment_category == 'neutral')
                     
+                    # Count posted replies
+                    posted_replies = CommentReply.query.join(Comment, CommentReply.snapshot_comment_id == Comment.snapshot_comment_id)\
+                        .filter(Comment.snapshot_id == snapshot.id)\
+                        .filter(CommentReply.status == ReplyStatus.POSTED)\
+                        .count()
+                    
+                    total_posted_replies += posted_replies
+                    
                     snapshot_data.append({
                         'id': snapshot.id,
                         'created_at': snapshot.created_at,
                         'total_comments': total_comments,
+                        'posted_replies': posted_replies,  # Add this
                         'sentiment': {
                             'positive': positive,
                             'negative': negative,
                             'neutral': neutral
-                        },
-                        # 'cluster_count': clusters  # This will now be the filtered count
+                        }
                     })
                 
                 video_data.append({
                     'id': video.video_id,
                     'title': video.title,
                     'snapshot_count': len(snapshots),
-                    'last_analysis': snapshots[0].created_at,  # Will always have a value due to if snapshots check
+                    'last_analysis': snapshots[0].created_at,
+                    'total_posted_replies': total_posted_replies,  # Add this
                     'snapshots': snapshot_data
                 })
         
