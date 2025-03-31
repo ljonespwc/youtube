@@ -57,6 +57,9 @@ async function initializeFromUrlParams() {
             updateSentimentSummary(),
             loadExistingReplies()
         ]);
+
+        // Update counters and section visibility
+        updateCommentCounters();
         
         // Update button text based on whether we have comments and replies
         if (snapshotId) {

@@ -202,9 +202,6 @@ function displayResults(comments, append = false) {
         }
     });
 
-    // After all comments are processed, update the counters
-    updateCommentCounters();
-
     // Always display posted section (no more toggling)
     const postedCommentsSection = document.getElementById('postedComments');
     postedCommentsSection.style.display = 'block';
@@ -216,6 +213,9 @@ function displayResults(comments, append = false) {
     // Show/hide Load More button based on state
     const loadMoreBtn = document.getElementById('loadMoreBtn');
     loadMoreBtn.style.display = state.replyManagement.hasMore ? 'block' : 'none';
+
+    // Update comment counters and section visibility
+    updateCommentCounters();
 }
 
 // Update the reply section HTML to conditionally show buttons based on status
@@ -411,6 +411,9 @@ function archiveComment(commentId, card) {
 
                 // Re-enable buttons
                 buttons.forEach(btn => btn.disabled = false);
+
+                // Update counters and section visibility
+                updateCommentCounters();
             }, 1500);
         })
         .catch(error => {
@@ -449,7 +452,14 @@ function moveComment(commentId, newStatus) {
 
         // Move the card to target section
         targetSection.querySelector('.comments-list').appendChild(card);
+        
+        // Make sure target section is visible
+        targetSection.style.display = 'block';
+        
         card.style.opacity = '1';
+        
+        // Update counters and section visibility after moving
+        updateCommentCounters();
     }, 500);
 }
 
@@ -672,6 +682,9 @@ function saveReply(commentId, replyText, status, card) {
                 // Re-enable buttons
                 buttons.forEach(btn => btn.disabled = false);
 
+                // Update counters and section visibility
+                updateCommentCounters();
+
                 // Show confetti for posted replies
                 if (status === 'posted') {
                     confetti({
@@ -730,10 +743,13 @@ function updateCommentCounters() {
         if (badge) {
             badge.textContent = count;
             
-            // Hide sections with no comments (except pending)
-            const section = document.getElementById(`${status}Comments`);
-            if (section && status !== 'pending') {
-                section.style.display = count > 0 ? 'block' : 'none';
+            // Handle section visibility (except for pending)
+            if (status !== 'pending') {
+                const section = document.getElementById(`${status}Comments`);
+                if (section) {
+                    // Show section if it has comments, hide if empty
+                    section.style.display = count > 0 ? 'block' : 'none';
+                }
             }
         }
     });
