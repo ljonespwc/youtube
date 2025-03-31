@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, jsonify, Response, current_app, send_file, flash, redirect, url_for
 from flask_login import login_required, current_user
-from .models import db, Video, Comment, VideoSnapshot
+from .models import db, Video, Comment, VideoSnapshot, CommentReply
 from .utils.youtube_service import get_all_comment_threads
 from .utils.transcript_service import TranscriptService
 from .utils.sentiment_service import SentimentService
@@ -185,6 +185,37 @@ def process_video():
                 return jsonify({
                     'error': f'This video has {comment_count:,} total comments (including replies). We cannot process videos with more than {max_allowed:,} comments.'
                 }), 400
+                
+            # Check if the video already exists in the database
+            existing_video = Video.query.get(video_id)
+            
+            if existing_video:
+                # If video exists but belongs to another user, we need to handle this
+                if existing_video.user_id != current_user.id:
+                    # Option 1: Associate video with current user (allowing multiple users to analyze same videos)
+                    existing_video.user_id = current_user.id
+                    db.session.commit()
+                
+                # Option 2: Create a new snapshot for the existing video
+                snapshot = VideoSnapshot(
+                    id=str(uuid.uuid4()),
+                    video_id=video_id,
+                    user_id=current_user.id,
+                    total_comments=min(comment_count, max_process),
+                    processed_comments=0
+                )
+                db.session.add(snapshot)
+                db.session.commit()
+                
+                return jsonify({
+                    'status': 'initiated',
+                    'video_id': video_id,
+                    'snapshot_id': snapshot.id,
+                    'total_comments': comment_count,
+                    'will_be_capped': comment_count > max_process,
+                    'max_comments': max_process,
+                    'has_transcript': existing_video.transcript is not None
+                })
 
             # Get transcript and analyze before creating video record
             transcript_service = TranscriptService()
@@ -575,11 +606,23 @@ def delete_snapshot(snapshot_id):
         
         if not snapshot:
             return jsonify({'error': 'Snapshot not found'}), 404
-            
-        # Delete related records first
+        
+        # Get all comments for this snapshot
+        comments = Comment.query.filter_by(snapshot_id=snapshot.id).all()
+        
+        # Get list of snapshot_comment_ids to delete related replies
+        comment_ids = [comment.snapshot_comment_id for comment in comments]
+        
+        # Delete related comment replies first
+        if comment_ids:
+            CommentReply.query.filter(
+                CommentReply.snapshot_comment_id.in_(comment_ids)
+            ).delete(synchronize_session=False)
+        
+        # Then delete the comments
         Comment.query.filter_by(snapshot_id=snapshot.id).delete()
         
-        # Delete the snapshot
+        # Finally delete the snapshot
         db.session.delete(snapshot)
         db.session.commit()
         

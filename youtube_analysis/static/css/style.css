@@ -527,6 +527,14 @@ button:hover {
     border: 0;
 }
 
+/* Completely hide disabled sections */
+.sentiment-section.disabled,
+.action-buttons.disabled,
+.reply-management-section.disabled {
+    display: none;
+    /* Hide instead of dimming */
+}
+
 /*******************************
  * Comments
  *******************************/
