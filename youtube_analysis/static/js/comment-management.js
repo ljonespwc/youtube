@@ -533,68 +533,116 @@ async function loadMoreComments() {
     const spinner = loadMoreBtn.querySelector('.spinner-border');
     const buttonText = loadMoreBtn.querySelector('.button-text');
     const processingDetails = loadMoreBtn.querySelector('.processing-details');
-
-    try {
-        // Initial button state
-        loadMoreBtn.disabled = true;
-        spinner.classList.remove('d-none');
-        buttonText.textContent = 'Processing comments...';
-        processingDetails.textContent = '';
-
-        const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                offset: state.replyManagement.currentOffset
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || 'Failed to load more comments');
-        }
-
-        // Update state
-        state.replyManagement.currentOffset = data.next_offset;
-        state.replyManagement.hasMore = data.has_more;
-
-        // Display new results in append mode
-        displayResults(data.results, true);
-
-        // After displaying results, explicitly call the filter
-        const priorityThreshold = parseFloat(document.getElementById('prioritySlider').value);
-        filterCommentsByPriority(priorityThreshold);
-
-        // Reset button after a short delay with appropriate text
-        setTimeout(() => {
-            loadMoreBtn.disabled = false;
-            spinner.classList.add('d-none');
+    
+    // Track retries
+    let retryCount = 0;
+    const maxRetries = 3; // Maximum number of retry attempts
+    
+    async function attemptLoad() {
+        try {
+            // Initial button state
+            loadMoreBtn.disabled = true;
+            spinner.classList.remove('d-none');
             
-            if (data.has_more) {
-                buttonText.textContent = 'Generate More Replies';
-                processingDetails.textContent = `(Batch ${data.current_batch} of ${data.total_batches} complete)`;
+            if (retryCount > 0) {
+                buttonText.textContent = `Retrying...`;
+                processingDetails.textContent = `(Attempt ${retryCount}/${maxRetries})`;
             } else {
-                buttonText.textContent = 'All Comments Processed ✓';
-                loadMoreBtn.classList.add('completed');
+                buttonText.textContent = 'Processing comments...';
                 processingDetails.textContent = '';
-                
-                // Optionally disable after a delay
-                setTimeout(() => {
-                    loadMoreBtn.disabled = true;
-                }, 3000);
             }
-        }, 1000);
 
-    } catch (error) {
-        showToast(error.message, 'error');
-        loadMoreBtn.disabled = false;
-        spinner.classList.add('d-none');
-        buttonText.textContent = 'Generate More Replies';
-        processingDetails.textContent = '';
+            const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    offset: state.replyManagement.currentOffset
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to load more comments');
+            }
+
+            // Update state
+            state.replyManagement.currentOffset = data.next_offset;
+            state.replyManagement.hasMore = data.has_more;
+
+            // Display new results in append mode
+            displayResults(data.results, true);
+
+            // After displaying results, explicitly call the filter
+            const priorityThreshold = parseFloat(document.getElementById('prioritySlider').value);
+            filterCommentsByPriority(priorityThreshold);
+
+            // Reset button after a short delay with appropriate text
+            setTimeout(() => {
+                loadMoreBtn.disabled = false;
+                spinner.classList.add('d-none');
+                
+                if (data.has_more) {
+                    buttonText.textContent = 'Generate More Replies';
+                    processingDetails.textContent = `(Batch ${data.current_batch || 1} of ${data.total_batches || '?'} complete)`;
+                    loadMoreBtn.classList.remove('completed');
+                } else {
+                    buttonText.textContent = 'All Comments Processed ✓';
+                    loadMoreBtn.classList.add('completed');
+                    processingDetails.textContent = '';
+                    
+                    // Disable the button after a delay but make sure it remains visible
+                    setTimeout(() => {
+                        loadMoreBtn.disabled = true;
+                        // Ensure the button remains visible
+                        loadMoreBtn.style.display = 'block';
+                    }, 3000);
+                }
+            }, 1000);
+            
+            // Success! Show a success message if we were retrying
+            if (retryCount > 0) {
+                showToast('Successfully processed the batch after retrying', 'success');
+            }
+
+        } catch (error) {
+            console.error('Error loading more comments:', error);
+            
+            // Handle retry logic
+            if (retryCount < maxRetries) {
+                retryCount++;
+                
+                // Show retry message
+                showToast(`Error processing batch. Retrying in a moment...`, 'warning');
+                
+                // Exponential backoff - wait longer between each retry
+                const backoffTime = 2000 * Math.pow(2, retryCount - 1); // 2s, 4s, 8s
+                
+                // Update button text to show waiting status
+                buttonText.textContent = `Waiting to retry...`;
+                processingDetails.textContent = `(${backoffTime/1000}s before attempt ${retryCount}/${maxRetries})`;
+                
+                // Wait and try again
+                await new Promise(resolve => setTimeout(resolve, backoffTime));
+                return attemptLoad(); // Recursive retry
+            } else {
+                // We've exhausted retries
+                showToast(`Failed after ${maxRetries} attempts. Please try again later.`, 'error');
+                loadMoreBtn.disabled = false;
+                spinner.classList.add('d-none');
+                buttonText.textContent = 'Try Again';
+                processingDetails.textContent = '(Previous attempt failed)';
+                loadMoreBtn.classList.remove('completed');
+                // Ensure the button remains visible
+                loadMoreBtn.style.display = 'block';
+            }
+        }
     }
+    
+    // Start the load attempt
+    await attemptLoad();
 }
 
 function getBadgeClass(status) {
