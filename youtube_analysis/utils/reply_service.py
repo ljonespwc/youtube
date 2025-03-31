@@ -66,7 +66,7 @@ class ReplyService:
         # Truncate at max_length and add indicator
         return text[:max_length] + "... [truncated]"
 
-    def analyze_and_generate_replies(self, video_title: str, video_context: dict, comments: List[Dict], batch_size: int = 25) -> List[Dict]:
+    def analyze_and_generate_replies(self, video_title: str, video_context: dict, comments: List[Dict], user_context: str = None, batch_size: int = 25) -> List[Dict]:
         """Analyze comments and generate replies in batches."""
         all_results = []
         
@@ -102,7 +102,7 @@ class ReplyService:
                 continue
                 
             # Generate replies for analyzed comments
-            replies = self._generate_batch_replies(video_title, context_text, analyzed_batch_data)
+            replies = self._generate_batch_replies(video_title, context_text, analyzed_batch_data, user_context=user_context)
             
             # Combine analysis and replies
             for comment_data, reply in zip(analyzed_batch_data, replies):
@@ -332,7 +332,7 @@ class ReplyService:
             print(f"Error in _analyze_batch: {str(e)}")
             return []
 
-    def _generate_batch_replies(self, video_title: str, context_text: str, comments: List[Dict]) -> List[str]:
+    def _generate_batch_replies(self, video_title: str, context_text: str, comments: List[Dict], user_context: str = None) -> List[str]:
         """Generate replies for a batch of comments."""
         if not comments:
             return []
@@ -343,10 +343,19 @@ class ReplyService:
                 for idx, comment in enumerate(comments)
             ])
             
+            # Include user-defined context if available
+            user_style_guide = ""
+            if user_context and user_context.strip():
+                user_style_guide = f"""
+                YOUR REPLY STYLE GUIDE:
+                {user_context.strip()}
+                """
+            
             prompt = f"""Generate replies for these YouTube comments.
             
             Video Context:
             {context_text}
+            {user_style_guide}
             
             Comments to reply to:
             {comments_text}
@@ -372,6 +381,10 @@ class ReplyService:
                 reply = replies_data.get(str(i + 1), "")
                 replies.append(reply)
             return replies
+            
+        except Exception as e:
+            print(f"Error in _generate_batch_replies: {str(e)}")
+            return [""] * len(comments)
             
         except Exception as e:
             print(f"Error in _generate_batch_replies: {str(e)}")

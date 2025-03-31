@@ -64,11 +64,15 @@ def analyze_comments(video_id):
                 'processed_in_batch': 0
             })
 
-        # Process this batch
+        # Pass user's reply context if available
+        user_context = current_user.reply_context
+        
+        # Process this batch with user context
         analyzed_comments = reply_service.analyze_and_generate_replies(
             video.title, 
             {'key_points': video.key_points, 'transcript': video.transcript},
-            comments
+            comments,
+            user_context=user_context
         )
         
         # Create CommentReply records for comments needing replies

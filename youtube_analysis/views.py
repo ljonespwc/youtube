@@ -664,3 +664,32 @@ def get_transcript():
     except Exception as e:
         print(f"Error processing transcript: {e}")
         return jsonify({'error': str(e)}), 500
+    
+@bp.route('/update-reply-context', methods=['POST'])
+@login_required
+def update_reply_context():
+    try:
+        data = request.get_json()
+        context = data.get('context', '').strip()
+        
+        # Count words (simple approach)
+        word_count = len(context.split())
+        if word_count > 250:
+            return jsonify({
+                'error': f'Context exceeds maximum length (250 words). Current: {word_count}'
+            }), 400
+            
+        # Save to user record
+        current_user.reply_context = context
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Reply context updated successfully'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'error': f'Failed to update reply context: {str(e)}'
+        }), 500

@@ -542,9 +542,9 @@ button:hover {
 /* Completely hide disabled sections */
 .sentiment-section.disabled,
 .action-buttons.disabled,
+.reply-context-section.disabled,
 .reply-management-section.disabled {
     display: none;
-    /* Hide instead of dimming */
 }
 
 /*******************************

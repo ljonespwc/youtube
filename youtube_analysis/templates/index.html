@@ -64,6 +64,20 @@
     </button>
 </div>
 
+<div class="reply-context-section disabled">
+    <h4>Give the AI Tips On Replying<i class="fas fa-info-circle" data-bs-toggle="tooltip"
+            title="This context will be used to guide all your generated replies"></i></h4>
+    <div class="mb-3">
+        <textarea id="replyContext" class="form-control" rows="3"
+            placeholder="Add details about your reply style (Dos & Don'ts), channel personality, or special instructions. This will persist across your videos but you can change it any time.">{{ current_user.reply_context or '' }}</textarea>
+        <div class="d-flex justify-content-between mt-1">
+            <small class="text-muted word-counter">0/250 words</small>
+            <button id="saveContextBtn" class="btn btn-sm btn-primary">Save Context</button>
+        </div>
+        <div id="contextSaveStatus" class="mt-2" style="display: none;"></div>
+    </div>
+</div>
+
 <div class="reply-management-section disabled">
     <h2>Reply Management</h2>
 

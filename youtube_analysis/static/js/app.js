@@ -73,6 +73,7 @@ function enableAllSections() {
     document.querySelector('.sentiment-section').classList.remove('disabled');
     document.querySelector('.action-buttons').classList.remove('disabled');
     document.querySelector('.reply-management-section').classList.remove('disabled');
+    document.querySelector('.reply-context-section').classList.remove('disabled');
 }
 
 // Handle YouTube auth redirect with pending reply
@@ -136,3 +137,82 @@ function showToast(message, type = 'info') {
     toast.show();
     return toast;
 }
+
+// Word counter for reply context
+function setupReplyContext() {
+  const contextArea = document.getElementById('replyContext');
+  const wordCounter = document.querySelector('.word-counter');
+  const saveBtn = document.getElementById('saveContextBtn');
+  const saveStatus = document.getElementById('contextSaveStatus');
+  
+  if (!contextArea) return;
+  
+  // Check if the section is disabled initially
+  const isDisabled = document.querySelector('.reply-context-section').classList.contains('disabled');
+  
+  // If it's not disabled and we have content, initialize the word counter
+  if (!isDisabled && contextArea.value.trim()) {
+    contextArea.dispatchEvent(new Event('input'));
+  }
+  
+  // Update word count
+  contextArea.addEventListener('input', function() {
+    const words = this.value.trim().split(/\s+/).filter(Boolean).length;
+    wordCounter.textContent = `${words}/250 words`;
+    
+    // Disable if over limit
+    if (words > 250) {
+      wordCounter.classList.add('text-danger');
+      saveBtn.disabled = true;
+    } else {
+      wordCounter.classList.remove('text-danger');
+      saveBtn.disabled = false;
+    }
+  });
+  
+  // Trigger initial count
+  contextArea.dispatchEvent(new Event('input'));
+  
+  // Save context
+  saveBtn.addEventListener('click', async function() {
+    saveBtn.disabled = true;
+    
+    try {
+      const response = await fetch('/update-reply-context', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          context: contextArea.value.trim()
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        saveStatus.textContent = 'Context saved successfully!';
+        saveStatus.className = 'alert alert-success mt-2';
+      } else {
+        throw new Error(data.error || 'Failed to save context');
+      }
+    } catch (error) {
+      saveStatus.textContent = error.message;
+      saveStatus.className = 'alert alert-danger mt-2';
+    }
+    
+    saveStatus.style.display = 'block';
+    saveBtn.disabled = false;
+    
+    // Hide alert after 3 seconds
+    setTimeout(() => {
+      saveStatus.style.display = 'none';
+    }, 3000);
+  });
+}
+
+// Add to your initialization
+document.addEventListener('DOMContentLoaded', function() {
+  // Existing initialization code...
+  setupReplyContext();
+});

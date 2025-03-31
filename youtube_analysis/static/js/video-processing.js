@@ -35,7 +35,7 @@ function showAlert(message, type = 'info') {
 }
 
 function enableSections() {
-    const sections = ['sentiment-section', 'action-buttons', 'reply-management-section'];
+    const sections = ['sentiment-section', 'action-buttons', 'reply-management-section', 'reply-context-section'];
     sections.forEach(section => {
         document.querySelector(`.${section}`).classList.remove('disabled');
     });
