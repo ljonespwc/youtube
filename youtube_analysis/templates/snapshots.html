@@ -6,19 +6,19 @@
 {% if not current_user.is_admin %}
     {% if current_user.snapshots_remaining > 0 %}
     <div class="alert alert-info">
-        You have {{ current_user.snapshots_remaining }} snapshot{{ 's' if current_user.snapshots_remaining != 1 }}
+        You have {{ current_user.snapshots_remaining }} video loads{{ 's' if current_user.snapshots_remaining != 1 }}
         remaining.
     </div>
     {% else %}
     <div class="alert alert-warning">
-        You've reached your snapshot limit. Send an email to lancecj@gmail.com for more snapshots.
+        You've reached your video limit. Send an email to lancecj@gmail.com to request more.
     </div>
     {% endif %}
 {% endif %}
 
 <div class="snapshots-container">
     <div class="header-section">
-        <h1>Your Snapshots</h1>
+        <h1>Your Videos</h1>
     </div>
 
     {% if videos %}
@@ -31,9 +31,8 @@
                 <div class="video-details">
                     <h3>{{ video.title }}</h3>
                     <div class="video-stats">
-                        {{ video.snapshot_count }} snapshot{{ 's' if video.snapshot_count != 1 }}
                         {% if video.last_analysis %}
-                        • Last analysis: {{ video.last_analysis.strftime('%B %d, %Y') }}
+                        Last comment load: {{ video.last_analysis.strftime('%B %d, %Y') }}
                         {% endif %}
                     </div>
                 </div>
@@ -73,7 +72,7 @@
                 </div>
                 <div class="snapshot-actions">
                     <a href="/?video_id={{ video.id }}&snapshot_id={{ snapshot.id }}" class="btn btn-sm btn-outline-primary">
-                        View Snapshot
+                        View
                     </a>
                     <button class="btn btn-sm btn-outline-danger" onclick="confirmDelete('{{ snapshot.id }}')">
                         Delete
@@ -86,9 +85,9 @@
     {% endfor %}
     {% else %}
     <div class="no-snapshots">
-        <p>No snapshots yet. Go create one! 👌</p>
+        <p>No videos loaded yet. Do it! 👌</p>
         <a href="{{ url_for('main.index') }}" class="btn btn-primary">
-            Create Your First Snapshot
+            Load Your First Video
         </a>
     </div>
     {% endif %}
@@ -98,11 +97,11 @@
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Delete Snapshot</h5>
+                    <h5 class="modal-title">Delete Loaded Video</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    Are you sure you want to delete this snapshot? This action cannot be undone.
+                    Are you sure you want to delete the video from this view? This action cannot be undone.
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -167,7 +166,7 @@
             const alert = document.createElement('div');
             alert.className = 'alert alert-success alert-dismissible fade show';
             alert.innerHTML = `
-            Snapshot deleted successfully
+            Video deleted successfully
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
             document.querySelector('.snapshots-container').insertBefore(
@@ -179,12 +178,12 @@
             snapshotToDelete = null;
 
         } catch (error) {
-            console.error('Error deleting snapshot:', error);
+            console.error('Error deleting video:', error);
             // Show error message
             const alert = document.createElement('div');
             alert.className = 'alert alert-danger alert-dismissible fade show';
             alert.innerHTML = `
-            Failed to delete snapshot: ${error.message}
+            Failed to delete video: ${error.message}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
             document.querySelector('.snapshots-container').insertBefore(
