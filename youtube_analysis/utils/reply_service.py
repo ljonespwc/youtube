@@ -81,26 +81,209 @@ class ReplyService:
         Key Points: {key_points_text}
         Summary: {truncated_transcript}"""
         
-        for i in range(0, len(comments), batch_size):
-            batch = comments[i:i + batch_size]
+        # PRE-FILTER: Apply initial filtering based on priority criteria
+        filtered_comments = []
+        for comment in comments:
+            # Calculate a preliminary score using the unified function
+            pre_score = self.calculate_comment_score(comment, is_prescreening=True)
             
-            # First analyze which comments need replies
-            analyzed_batch = self._analyze_batch(video_title, batch)
+            # If score exceeds threshold, include for further analysis
+            if pre_score >= 2.0:  # Adjust threshold as needed
+                filtered_comments.append(comment)
+        
+        # Process filtered comments in batches
+        for i in range(0, len(filtered_comments), batch_size):
+            batch = filtered_comments[i:i + batch_size]
             
-            if not analyzed_batch:
+            # Get LLM analysis
+            analyzed_batch_data = self._analyze_batch(video_title, batch)
+            
+            if not analyzed_batch_data:
                 continue
                 
-            # Generate replies for the analyzed comments
-            replies = self._generate_batch_replies(video_title, context_text, analyzed_batch)
+            # Generate replies for analyzed comments
+            replies = self._generate_batch_replies(video_title, context_text, analyzed_batch_data)
             
             # Combine analysis and replies
-            for comment_data, reply in zip(analyzed_batch, replies):
+            for comment_data, reply in zip(analyzed_batch_data, replies):
+                # Recalculate final priority score with LLM analysis
+                original_comment = next((c for c in batch if c.comment_id == comment_data['comment_id']), None)
+                if original_comment:
+                    priority_score = self.calculate_comment_score(
+                        original_comment, 
+                        comment_data.get('reason', ''), 
+                        is_prescreening=False
+                    )
+                    comment_data['priority_score'] = priority_score
+                    
                 comment_data['suggested_reply'] = reply
                 all_results.append(comment_data)
         
         final_results = sorted(all_results, key=lambda x: x['priority_score'], reverse=True)
         print(f"\nFinished processing. Total results: {len(final_results)}")
         return final_results
+    
+    def calculate_comment_score(self, comment, analysis=None, is_prescreening=False):
+        """
+        Unified scoring function for both pre-screening and final priority ranking.
+        Calibrated to produce scores from ~3 to ~9 for typical comments.
+        
+        Args:
+            comment: The comment data
+            analysis: Optional LLM analysis result (None during pre-screening)
+            is_prescreening: Whether this is being used for pre-screening
+        
+        Returns:
+            float: Score between 0-10
+        """
+        score = 0.0
+        text = comment.text.lower() if hasattr(comment, 'text') else ""
+        
+        # Base score - all comments that make it to scoring start at 2.5
+        # This ensures our minimum is around 3.0
+        base_score = 2.5
+        score += base_score
+        
+        # 1. Question Detection (higher weights)
+        if '?' in text:
+            score += 2.5  # Increased from 2.0
+        
+        question_words = ['what', 'how', 'why', 'when', 'where', 'who', 'can you', 'could you']
+        if any(word in text for word in question_words):
+            score += 0.8  # Increased from 0.5
+        
+        # 2. Comment Length and Complexity (higher weights)
+        words = text.split()
+        # Length score
+        if len(words) > 50:
+            score += 1.8  # Increased from 1.5
+        elif len(words) > 25:
+            score += 1.2  # Increased from 1.0
+        elif len(words) > 10:
+            score += 0.6  # Increased from 0.5
+        
+        # Complexity score
+        if len(words) > 5:
+            unique_words = len(set(words))
+            complexity_ratio = unique_words / len(words)
+            if complexity_ratio > 0.8:
+                score += 0.7  # Increased from 0.5
+        
+        # 3. Like count (higher weights)
+        like_count = getattr(comment, 'like_count', 0)
+        if like_count >= 25:
+            score += 2.5  # Increased from 2.0
+        elif like_count >= 10:
+            score += 1.8  # Increased from 1.5
+        elif like_count >= 5:
+            score += 1.2  # Increased from 1.0
+        elif like_count >= 1:
+            score += 0.6  # Increased from 0.5
+        
+        # 4. Sentiment score (higher weights)
+        if hasattr(comment, 'sentiment_score') and comment.sentiment_score is not None:
+            if comment.sentiment_score < -0.3:  # Significantly negative
+                score += 1.8  # Increased from 1.5
+            elif comment.sentiment_score < 0:   # Slightly negative
+                score += 1.2  # Increased from 1.0
+            elif comment.sentiment_score > 0.5:  # Very positive
+                score += 0.7  # Increased from 0.5
+        
+        # 5. Check for engagement terms in the text (higher weights)
+        engagement_terms = ['feedback', 'suggestion', 'love this', 'great video', 'thanks', 
+                        'helpful', 'awesome', 'amazing', 'opinion', 'thoughts']
+        engagement_score = 0.0
+        for term in engagement_terms:
+            if term in text:
+                engagement_score += 0.4  # Increased from 0.3
+        score += min(2.0, engagement_score)  # Cap increased to 2.0 from 1.5
+        
+        # 6. LLM Analysis (only available in final scoring phase)
+        if analysis and not is_prescreening:
+            # LLM explicitly determined this comment needs a reply
+            # Give this high weight
+            if isinstance(analysis, dict) and analysis.get('needs_reply', False):
+                score += 3.5  # Increased from 3.0
+            elif isinstance(analysis, str):
+                # String analysis from reason field
+                lower_analysis = analysis.lower()
+                
+                # Check for urgency/importance signals
+                if "urgent" in lower_analysis or "time-sensitive" in lower_analysis:
+                    score += 1.2  # Increased from 1.0
+                    
+                # Check for key engagement signals
+                analysis_engagement_terms = ['important', 'specific question', 'detailed', 'personal']
+                for term in analysis_engagement_terms:
+                    if term in lower_analysis:
+                        score += 0.3  # Increased from 0.2
+        
+        # Normalize final score to 0-10 range
+        normalized_score = min(score, 10.0)
+        return round(normalized_score, 1)  # Round to 1 decimal place
+
+    # def _pre_score_comment(self, comment) -> float:
+    #     """Calculate a preliminary score to determine if a comment warrants analysis"""
+    #     score = 0.0
+    #     text = comment.text.lower() if hasattr(comment, 'text') else ""
+        
+    #     # 1. Question Detection (high importance)
+    #     if '?' in text:
+    #         score += 2.0  # Slightly reduced from 2.5
+        
+    #     question_words = ['what', 'how', 'why', 'when', 'where', 'who', 'can you', 'could you', 'please', 'help']
+    #     for word in question_words:
+    #         if word in text:
+    #             score += 0.5  # Incremental boost for each question word
+    #             break  # But only count once
+        
+    #     # 2. Comment Length and Complexity
+    #     words = text.split()
+    #     # Length score - more granular scale
+    #     if len(words) > 50:
+    #         score += 1.5
+    #     elif len(words) > 25:
+    #         score += 1.0
+    #     elif len(words) > 10:
+    #         score += 0.5
+        
+    #     # Basic complexity check - look for unique words
+    #     if len(words) > 5:  # Only check if comment has decent length
+    #         unique_words = len(set(words))
+    #         complexity_ratio = unique_words / len(words)
+    #         if complexity_ratio > 0.8:
+    #             score += 0.5
+        
+    #     # 3. Like count (social proof) - more granular
+    #     like_count = getattr(comment, 'like_count', 0)
+    #     if like_count >= 25:
+    #         score += 2.0
+    #     elif like_count >= 10:
+    #         score += 1.5
+    #     elif like_count >= 5:
+    #         score += 1.0
+    #     elif like_count >= 1:
+    #         score += 0.5
+        
+    #     # 4. Sentiment score (respond to both negative and very positive)
+    #     if hasattr(comment, 'sentiment_score') and comment.sentiment_score is not None:
+    #         if comment.sentiment_score < -0.3:  # Significantly negative
+    #             score += 1.5
+    #         elif comment.sentiment_score < 0:  # Slightly negative
+    #             score += 1.0
+    #         elif comment.sentiment_score > 0.5:  # Very positive
+    #             score += 0.5
+        
+    #     # 5. Check for engagement signals in text
+    #     engagement_terms = ['feedback', 'suggestion', 'love this', 'great video', 'thanks', 
+    #                         'helpful', 'awesome', 'amazing', 'opinion', 'thoughts']
+    #     engagement_score = 0.0
+    #     for term in engagement_terms:
+    #         if term in text:
+    #             engagement_score += 0.3
+    #     score += min(1.5, engagement_score)  # Cap at 1.5
+        
+    #     return score
 
     def _analyze_batch(self, video_title: str, comments: List[Dict]) -> List[Dict]:
         """Analyze a batch of comments to identify those needing replies."""
@@ -135,12 +318,11 @@ class ReplyService:
                     comment_idx = analysis_item['comment_number'] - 1
                     if comment_idx < len(comments):
                         comment = comments[comment_idx]
-                        priority_score = self._calculate_priority_score(comment, analysis_item.get('reason', ''))
+                        # Don't calculate priority here - just collect the needed data
                         results.append({
                             'comment_id': comment.comment_id,
                             'text': comment.text,
                             'author': comment.author,
-                            'priority_score': priority_score,
                             'reason': analysis_item.get('reason', '').strip()
                         })
             
@@ -195,73 +377,73 @@ class ReplyService:
             print(f"Error in _generate_batch_replies: {str(e)}")
             return [""] * len(comments)
 
-    def _calculate_priority_score(self, comment: Dict, analysis: str) -> float:
-        """Calculate priority score for a comment based on various factors."""
-        score = 0.0
-        text = comment.text.lower() if hasattr(comment, 'text') else ""
+    # def _calculate_priority_score(self, comment: Dict, analysis: str) -> float:
+    #     """Calculate priority score for a comment based on various factors."""
+    #     score = 0.0
+    #     text = comment.text.lower() if hasattr(comment, 'text') else ""
         
-        # 1. Sentiment Analysis (0-3 points)
-        if hasattr(comment, 'sentiment_score') and comment.sentiment_score is not None:
-            # Negative comments get higher priority
-            if comment.sentiment_score < -0.3:  # Significantly negative
-                score += 3.0
-            elif comment.sentiment_score < 0:   # Slightly negative
-                score += 2.0
-            elif comment.sentiment_score > 0.5:  # Very positive
-                score += 1.0
+    #     # 1. Sentiment Analysis (0-3 points)
+    #     if hasattr(comment, 'sentiment_score') and comment.sentiment_score is not None:
+    #         # Negative comments get higher priority
+    #         if comment.sentiment_score < -0.3:  # Significantly negative
+    #             score += 3.0
+    #         elif comment.sentiment_score < 0:   # Slightly negative
+    #             score += 2.0
+    #         elif comment.sentiment_score > 0.5:  # Very positive
+    #             score += 1.0
         
-        # 2. Question Detection (0-2.5 points)
-        # Direct questions
-        if '?' in text:
-            score += 2.0
-        # Implicit questions
-        question_words = ['what', 'how', 'why', 'when', 'where', 'who', 'can you', 'could you']
-        if any(word in text for word in question_words):
-            score += 0.5
+    #     # 2. Question Detection (0-2.5 points)
+    #     # Direct questions
+    #     if '?' in text:
+    #         score += 2.0
+    #     # Implicit questions
+    #     question_words = ['what', 'how', 'why', 'when', 'where', 'who', 'can you', 'could you']
+    #     if any(word in text for word in question_words):
+    #         score += 0.5
         
-        # 3. Comment Length and Complexity (0-2 points)
-        words = text.split()
-        # Length score
-        if len(words) > 50:
-            score += 2.0
-        elif len(words) > 25:
-            score += 1.5
-        elif len(words) > 10:
-            score += 1.0
+    #     # 3. Comment Length and Complexity (0-2 points)
+    #     words = text.split()
+    #     # Length score
+    #     if len(words) > 50:
+    #         score += 2.0
+    #     elif len(words) > 25:
+    #         score += 1.5
+    #     elif len(words) > 10:
+    #         score += 1.0
         
-        # Complexity score (unique words ratio)
-        unique_words = len(set(words))
-        if len(words) > 0:  # Avoid division by zero
-            complexity_ratio = unique_words / len(words)
-            if complexity_ratio > 0.8:
-                score += 1.0
+    #     # Complexity score (unique words ratio)
+    #     unique_words = len(set(words))
+    #     if len(words) > 0:  # Avoid division by zero
+    #         complexity_ratio = unique_words / len(words)
+    #         if complexity_ratio > 0.8:
+    #             score += 1.0
         
-        # 4. User Engagement Signals (0-2.5 points)
-        lower_analysis = analysis.lower()
-        if "urgent" in lower_analysis or "time-sensitive" in lower_analysis:
-            score += 1.5
-        if "high engagement" in lower_analysis:
-            score += 1.0
+    #     # 4. User Engagement Signals (0-2.5 points)
+    #     lower_analysis = analysis.lower()
+    #     if "urgent" in lower_analysis or "time-sensitive" in lower_analysis:
+    #         score += 1.5
+    #     if "high engagement" in lower_analysis:
+    #         score += 1.0
             
-        # 5. Like count (0-4 points)
-        like_count = getattr(comment, 'like_count', 0)
-        if like_count >= 25:
-            score += 4.0
-        elif like_count >= 10:
-            score += 3.0
-        elif like_count >= 5:
-            score += 2.0
-        elif like_count >= 1:
-            score += 1.0
+    #     # 5. Like count (0-4 points)
+    #     like_count = getattr(comment, 'like_count', 0)
+    #     if like_count >= 25:
+    #         score += 4.0
+    #     elif like_count >= 10:
+    #         score += 3.0
+    #     elif like_count >= 5:
+    #         score += 2.0
+    #     elif like_count >= 1:
+    #         score += 1.0
         
-        # Additional engagement signals from analysis
-        engagement_terms = ['feedback', 'suggestion', 'important', 'please', 'help']
-        engagement_score = 0.0
-        for term in engagement_terms:
-            if term in lower_analysis:
-                engagement_score += 0.2  # Up to 1.0 additional points
-        score += min(1.0, engagement_score)  # Cap at 1.0
+    #     # Additional engagement signals from analysis
+    #     engagement_terms = ['feedback', 'suggestion', 'important', 'please', 'help']
+    #     engagement_score = 0.0
+    #     for term in engagement_terms:
+    #         if term in lower_analysis:
+    #             engagement_score += 0.2  # Up to 1.0 additional points
+    #     score += min(1.0, engagement_score)  # Cap at 1.0
         
-        # Normalize final score to 0-10 range
-        normalized_score = min(score, 10.0)
-        return round(normalized_score, 2)
+    #     # Normalize final score to 0-10 range
+    #     normalized_score = min(score, 10.0)
+    #     return round(normalized_score, 2)
