@@ -81,7 +81,7 @@ function isValidYouTubeID(input) {
 function createYouTubeEmbed(videoId) {
     const playerDiv = document.getElementById('youtube_player');
     playerDiv.innerHTML = `
-    <iframe width="560" height="315" 
+    <iframe 
             src="https://www.youtube.com/embed/${videoId}" 
             frameborder="0" 
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
