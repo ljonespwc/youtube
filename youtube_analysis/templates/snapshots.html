@@ -6,7 +6,7 @@
 {% if not current_user.is_admin %}
     {% if current_user.snapshots_remaining > 0 %}
     <div class="alert alert-info">
-        You have {{ current_user.snapshots_remaining }} video loads{{ 's' if current_user.snapshots_remaining != 1 }}
+        You have {{ current_user.snapshots_remaining }} video load{{ 's' if current_user.snapshots_remaining != 1 }}
         remaining.
     </div>
     {% else %}
