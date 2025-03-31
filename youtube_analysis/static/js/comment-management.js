@@ -537,7 +537,7 @@ async function loadMoreComments() {
         // Initial button state
         loadMoreBtn.disabled = true;
         spinner.classList.remove('d-none');
-        buttonText.textContent = 'Processing next batch of comments...';
+        buttonText.textContent = 'Processing next batch of 25 comments...';
 
         const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
             method: 'POST',
