@@ -532,12 +532,14 @@ async function loadMoreComments() {
     const loadMoreBtn = document.getElementById('loadMoreBtn');
     const spinner = loadMoreBtn.querySelector('.spinner-border');
     const buttonText = loadMoreBtn.querySelector('.button-text');
+    const processingDetails = loadMoreBtn.querySelector('.processing-details');
 
     try {
         // Initial button state
         loadMoreBtn.disabled = true;
         spinner.classList.remove('d-none');
-        buttonText.textContent = 'Processing next batch of 25 comments...';
+        buttonText.textContent = 'Processing comments...';
+        processingDetails.textContent = '';
 
         const response = await fetch(`/reply-management/analyze/${state.currentVideoId}`, {
             method: 'POST',
@@ -566,12 +568,24 @@ async function loadMoreComments() {
         const priorityThreshold = parseFloat(document.getElementById('prioritySlider').value);
         filterCommentsByPriority(priorityThreshold);
 
-        // Reset button after a short delay
+        // Reset button after a short delay with appropriate text
         setTimeout(() => {
             loadMoreBtn.disabled = false;
             spinner.classList.add('d-none');
-            // Always use "Generate More Replies" after we've processed at least one batch
-            buttonText.textContent = 'Generate More Replies';
+            
+            if (data.has_more) {
+                buttonText.textContent = 'Generate More Replies';
+                processingDetails.textContent = `(Batch ${data.current_batch} of ${data.total_batches} complete)`;
+            } else {
+                buttonText.textContent = 'All Comments Processed ✓';
+                loadMoreBtn.classList.add('completed');
+                processingDetails.textContent = '';
+                
+                // Optionally disable after a delay
+                setTimeout(() => {
+                    loadMoreBtn.disabled = true;
+                }, 3000);
+            }
         }, 1000);
 
     } catch (error) {
@@ -579,6 +593,7 @@ async function loadMoreComments() {
         loadMoreBtn.disabled = false;
         spinner.classList.add('d-none');
         buttonText.textContent = 'Generate More Replies';
+        processingDetails.textContent = '';
     }
 }
 

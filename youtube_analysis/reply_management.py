@@ -36,6 +36,17 @@ def analyze_comments(video_id):
         if not snapshot:
             return jsonify({'error': 'No snapshot found'}), 404
 
+        # Get total count of unanalyzed comments (for batch calculations)
+        total_unanalyzed = Comment.query.filter_by(
+            snapshot_id=snapshot.id,
+            analyzed_for_replies=False
+        ).count()
+        
+        # Calculate batch information
+        batch_size = 25  # Standard batch size
+        current_batch = (batch_offset // batch_size) + 1
+        total_batches = (total_unanalyzed + batch_size - 1) // batch_size if total_unanalyzed > 0 else 0
+
         # Get next batch of unanalyzed comments
         comments = Comment.query.filter_by(
             snapshot_id=snapshot.id,
@@ -46,7 +57,11 @@ def analyze_comments(video_id):
             return jsonify({
                 'results': [],
                 'has_more': False,
-                'next_offset': batch_offset
+                'next_offset': batch_offset,
+                'total_unanalyzed': 0,
+                'current_batch': 0,
+                'total_batches': 0,
+                'processed_in_batch': 0
             })
 
         # Process this batch
@@ -98,15 +113,23 @@ def analyze_comments(video_id):
             analyzed_for_replies=False
         ).count()
         
+        # Recalculate batch information after processing
+        # This ensures accurate information if comment counts changed
+        remaining_batches = (remaining_count + batch_size - 1) // batch_size if remaining_count > 0 else 0
+        
         return jsonify({
             'results': sorted(results, key=lambda x: x['priority_score'], reverse=True),
             'has_more': remaining_count > 0,
-            'next_offset': batch_offset + len(comments)
+            'next_offset': batch_offset + len(comments),
+            'total_unanalyzed': remaining_count,
+            'current_batch': current_batch,
+            'total_batches': current_batch + remaining_batches,
+            'processed_in_batch': len(results)
         })
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': 'Internal server error'}), 500
+        return jsonify({'error': f'Internal server error: {str(e)}'}), 500
 
 @bp.route('/suggest-reply/<comment_id>', methods=['GET'])
 @login_required
