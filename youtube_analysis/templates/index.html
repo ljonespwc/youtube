@@ -6,12 +6,12 @@
 {% if not current_user.is_admin %}
     {% if current_user.snapshots_remaining > 0 %}
     <div class="alert alert-info">
-        You have {{ current_user.snapshots_remaining }} snapshot{{ 's' if current_user.snapshots_remaining != 1 }}
+        You have {{ current_user.snapshots_remaining }} video load{{ 's' if current_user.snapshots_remaining != 1 }}
         remaining.
     </div>
     {% else %}
     <div class="alert alert-warning">
-        You've reached your snapshot limit. Send an email to lancecj@gmail.com for more snapshots.
+        You've reached your video limit. Send an email to lancecj@gmail.com for more videos.
     </div>
     <!-- Disable the process video button when limit reached -->
     <script>
