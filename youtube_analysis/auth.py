@@ -69,11 +69,18 @@ def authorize():
         
         if not user:
             print(f"User not found in database. Creating new user: {user_info['email']}")
+            
+            # Add this workaround for profile_pic truncation
+            profile_pic = user_info.get('picture')
+            if profile_pic and len(profile_pic) > 190:
+                print(f"Profile pic URL too long ({len(profile_pic)} chars), truncating to 190 chars")
+                profile_pic = profile_pic[:190] + '...'
+            
             user = User(
                 id=str(uuid.uuid4()),
                 name=user_info.get('name'),
                 email=user_info['email'],
-                profile_pic=user_info.get('picture')
+                profile_pic=profile_pic  # Use the potentially truncated URL
             )
             db_session.add(user)
             print(f"New user added to session: {user.id}")
