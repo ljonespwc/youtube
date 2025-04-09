@@ -460,3 +460,92 @@
         padding: 1.5rem;
     }
 }
+
+.why-analyze-heading {
+    color: #2c3e50;
+    font-size: 2rem;
+    margin-bottom: 2rem;
+    text-align: center;
+    font-weight: 700;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.3);
+    padding: 10px 20px;
+    border-radius: 8px;
+    display: inline-block;
+}
+
+.why-analyze {
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(8px);
+    border-radius: 16px;
+    padding: 2.5rem 2rem;
+    max-width: 1000px;
+    margin: 3rem auto;
+    text-align: center;
+}
+
+/* Algorithm Section Styling */
+.algorithm-section {
+    padding: 5rem 0;
+    background-color: #f8f9fa;
+}
+
+.algorithm-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    margin-bottom: 3rem;
+}
+
+.algorithm-card {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    transition: transform 0.3s ease;
+}
+
+.algorithm-card:hover {
+    transform: translateY(-5px);
+}
+
+.algorithm-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+}
+
+.algorithm-card h3 {
+    color: #2c3e50;
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.algorithm-card p {
+    color: #666;
+    line-height: 1.6;
+}
+
+.algorithm-note {
+    background: rgba(52, 152, 219, 0.1);
+    border-left: 4px solid #3498db;
+    padding: 1.5rem;
+    border-radius: 0 8px 8px 0;
+}
+
+.algorithm-note p {
+    margin: 0;
+    color: #2c3e50;
+}
+
+@media (max-width: 992px) {
+    .algorithm-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .algorithm-cards {
+        grid-template-columns: 1fr;
+    }
+}
